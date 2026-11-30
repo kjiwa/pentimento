@@ -34,6 +34,7 @@ class _Brain(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.brain = Path(self._tmp.name) / "brain"
+        self.plans = Path(self._tmp.name) / "plans"
         for patcher in (
             mock.patch.object(Path, "home", return_value=HOME),
             mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(self._tmp.name) / "cache")}),
@@ -49,6 +50,20 @@ class _Brain(unittest.TestCase):
         path = directory / plan_name
         path.write_text(body)
         return plan_module.load(path, source="antigravity")
+
+    def load_corpus(self):
+        none = str(self.brain / "none")
+        with mock.patch.dict(
+            os.environ,
+            {
+                "AGENT_PLANS_DIR": str(self.plans),
+                "AGENT_SESSIONS_DIR": none,
+                "CURSOR_PLANS_DIR": none,
+                "CURSOR_SESSIONS_DIR": none,
+                "ANTIGRAVITY_BRAIN_DIR": str(self.brain),
+            },
+        ):
+            return corpus.load_with_sessions()
 
 
 class LoadTests(_Brain):
@@ -209,21 +224,20 @@ class LoadTests(_Brain):
 
     def test_corpus_merges_the_session_into_the_plan(self):
         self.conversation("aaaa", [_request("x"), _call("2026-10-15T22:12:00Z", Cwd=REPO)])
-        with mock.patch.dict(
-            os.environ,
-            {
-                "AGENT_PLANS_DIR": str(self.brain / "none"),
-                "AGENT_SESSIONS_DIR": str(self.brain / "none"),
-                "CURSOR_PLANS_DIR": str(self.brain / "none"),
-                "CURSOR_SESSIONS_DIR": str(self.brain / "none"),
-                "ANTIGRAVITY_BRAIN_DIR": str(self.brain),
-            },
-        ):
-            (self.brain / "aaaa" / "plan.md.metadata.json").write_text("{}")
-            plans, sessions = corpus.load_with_sessions()
+        (self.brain / "aaaa" / "plan.md.metadata.json").write_text("{}")
+        plans, sessions = self.load_corpus()
         self.assertEqual([p.id for p in plans], ["plan"])
         self.assertEqual(plans[0].started, "2026-10-15T22:11:50Z")
         self.assertEqual(sessions["plan"].project, "tools")
+
+    def test_an_archive_plan_loads_without_a_session(self):
+        archived = self.plans / "antigravity" / "aaaa"
+        archived.mkdir(parents=True)
+        (archived / "plan.md").write_text("# Plan\n")
+        (archived / "plan.md.metadata.json").write_text("{}")
+        plans, sessions = self.load_corpus()
+        self.assertEqual([(p.id, p.source) for p in plans], [("plan", "antigravity")])
+        self.assertEqual(sessions, {})
 
 
 class GenericNameTests(_Brain):

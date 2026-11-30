@@ -23,11 +23,13 @@ It is empty when there's no transcript for that plan (nothing in
 session `slug` or shows a session writing the plan file), when the transcript
 has been pruned and `backfill` never persisted the value, or when it's a Cursor
 plan that fails the [name-match rule](integrations.md#cursor) against
-`CURSOR_SESSIONS_DIR` (default `~/.cursor/projects`), or when an Antigravity
-conversation never ran a command outside `~/.gemini`. Persisting it with
-`pentimento backfill`, or the `pentimento hook` `PostToolUse` hook
-([docs/integrations.md](integrations.md)), keeps it after the transcript goes.
-`pentimento set <id> --project <name>` fills a plan no transcript covers.
+`CURSOR_SESSIONS_DIR` (default `~/.cursor/projects`), when an Antigravity
+conversation never ran a command outside `~/.gemini`, or when it's an
+[archived Antigravity plan](integrations.md#antigravity) copied before the value
+was persisted. Persisting it with `pentimento backfill`, or the `pentimento
+hook` `PostToolUse` hook ([docs/integrations.md](integrations.md)), keeps it
+after the transcript goes. `pentimento set <id> --project <name>` fills a plan
+no transcript covers.
 
 ## `parent` is empty
 
@@ -94,7 +96,7 @@ what the status signals derive.
 | `self-parent` | `parent` is the plan's own id. | `pentimento set <id> --clear-parent`. |
 | `cross-project-parent` | `parent` resolves to a plan in a different `project`. | `pentimento set <id> --project <name>` on whichever plan is wrong. |
 | `cycle` | Following `parent` links eventually loops back to the plan itself. | `pentimento set <id> --parent <id>`, or `--clear-parent`, on one plan in the chain. |
-| `duplicate-id` | The same id appears from two sources (e.g. a Claude plan and an Antigravity plan share a filename stem). | Rename one of the files. |
+| `duplicate-id` | Two plans share an id: a filename stem used by two sources, or by two Antigravity conversations. | Rename one of the files. |
 | `off-vocabulary-status` | `status` isn't one of `not-started`, `partial`, `complete`, `superseded`, `unknown`. | `pentimento set <id> --status <value>`. |
 | `off-vocabulary-intent` | `intent` isn't one of `active`, `queued`, `someday`, `abandoned`, `unset`. | `pentimento set <id> --intent <value>`. |
 | `missing-title` | The body has no H1, so `title` falls back to the plan id. | Add a '# Title' line to the plan body. |

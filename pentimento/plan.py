@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime
 import os
@@ -168,29 +169,41 @@ def _file_started(path: Path) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
 
 
+@contextlib.contextmanager
+def replacing(target: Path):
+    """Yield a same-directory tmp file that `os.replace`s `target` on a clean exit.
+
+    Readers never see a torn file, and the unique tmp name keeps concurrent
+    writers from colliding.
+    """
+    fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    os.close(fd)
+    try:
+        yield Path(tmp_name)
+        os.replace(tmp_name, target)
+    except BaseException:
+        os.unlink(tmp_name)
+        raise
+
+
 def atomic_write(path: Path, text: str, *, keep_mtime: bool = False) -> None:
-    """Write `text` to `path` via same-directory tmp file + `os.replace`.
+    """Atomically write `text` to `path`.
 
     Resolves symlinks first, so a `*.md` symlink's target is written
     explicitly rather than silently followed. Preserves the original file's
     permission bits, since `os.replace` otherwise carries over `mkstemp`'s
-    0600, and uses a unique tmp name so concurrent writers cannot collide.
+    0600.
     """
     target = path.resolve()
     try:
         stat = target.stat()
     except FileNotFoundError:
         stat = None
-    fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+    with replacing(target) as tmp:
+        with tmp.open("w", encoding="utf-8", newline="") as handle:
             handle.write(text)
         if stat is not None:
-            os.chmod(tmp_name, stat.st_mode)
-        os.replace(tmp_name, target)
-    except BaseException:
-        os.unlink(tmp_name)
-        raise
+            os.chmod(tmp, stat.st_mode)
     if keep_mtime and stat is not None:
         os.utime(target, (stat.st_atime, stat.st_mtime))
 

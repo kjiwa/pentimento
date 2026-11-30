@@ -13,6 +13,7 @@ import textwrap
 import traceback
 from pathlib import Path
 
+from pentimento import archive as archive_module
 from pentimento import backfill as backfill_module
 from pentimento import check as check_module
 from pentimento import columns as columns_module
@@ -445,10 +446,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "Plans are read from AGENT_PLANS_DIR (default: ~/.claude/plans),\n"
-            "CURSOR_PLANS_DIR, and ANTIGRAVITY_BRAIN_DIR (default:\n"
-            "~/.gemini/antigravity/brain); session transcripts from AGENT_SESSIONS_DIR\n"
-            "(default: ~/.claude/projects) and CURSOR_SESSIONS_DIR (default:\n"
-            "~/.cursor/projects). Antigravity plans carry their own transcript.\n\n"
+            "CURSOR_PLANS_DIR, ANTIGRAVITY_BRAIN_DIR (default:\n"
+            "~/.gemini/antigravity/brain), and the antigravity/ archive under\n"
+            "AGENT_PLANS_DIR; session transcripts from AGENT_SESSIONS_DIR (default:\n"
+            "~/.claude/projects) and CURSOR_SESSIONS_DIR (default:\n"
+            "~/.cursor/projects). A live Antigravity plan carries its own transcript.\n\n"
             "Run `pentimento <command> --help` for a command's flags."
         ),
         formatter_class=_HelpFormatter,
@@ -679,6 +681,20 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         epilog="Examples:\n  pentimento index",
     )
+
+    p_archive = _add_command(
+        sub,
+        "archive",
+        "copy Antigravity plans into the plans directory",
+        description=(
+            "Copy each new or changed Antigravity plan and its sidecar into\n"
+            "antigravity/ in the plans directory, because the brain directory can\n"
+            "be lost. An archived plan is read when its live copy is gone. Nothing\n"
+            "is deleted."
+        ),
+        epilog="Examples:\n  pentimento archive\n  pentimento archive --dry-run",
+    )
+    p_archive.add_argument("--dry-run", action="store_true", help=_DRY_RUN_HELP)
 
     p_check = _add_command(
         sub,
@@ -1342,6 +1358,23 @@ def cmd_index(_args) -> int:
     return 0
 
 
+def cmd_archive(args) -> int:
+    changed, failures = archive_module.run(dry_run=args.dry_run)
+    for key in changed:
+        print(key)
+    if not changed:
+        if not failures:
+            print("no changes")
+    elif args.dry_run:
+        print(f"{counts.plural(len(changed), 'plan')} would be archived (dry run)")
+    else:
+        destination = _display_path(sources_module.antigravity_archive())
+        print(f"{counts.plural(len(changed), 'plan')} archived to {destination}")
+    for path, error in failures:
+        _report(f"cannot archive {path}: {error}")
+    return 1 if failures else 0
+
+
 def _render_check_table(findings, plans, *, on_color: bool) -> str:
     columns = (
         table.Column("CODE"),
@@ -1444,6 +1477,7 @@ COMMANDS = {
     "backfill": cmd_backfill,
     "hook": cmd_hook,
     "index": cmd_index,
+    "archive": cmd_archive,
     "check": cmd_check,
     "history": cmd_history,
     "completion": cmd_completion,

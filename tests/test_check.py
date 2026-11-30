@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
-from pentimento import check, frontmatter, times
+from pentimento import check, frontmatter, sources, times
+from pentimento import plan as plan_module
 from pentimento import touches as touches_module
 
 
@@ -182,6 +184,16 @@ class RunTests(unittest.TestCase):
         cursor_plan = FakePlan(id="same-id", source="cursor")
         findings = check.run([claude_plan, cursor_plan])
         self.assertTrue(any(f.code == "duplicate-id" and f.id == "same-id" for f in findings))
+
+    def test_a_shadowed_plan_is_not_a_duplicate_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directories = [Path(tmp) / "one", Path(tmp) / "two"]
+            for directory in directories:
+                directory.mkdir()
+                (directory / "same-id.plan.md").write_text("# Same\n")
+            source = sources.Source(name="cursor", directories=directories, suffix=".plan.md")
+            plans = [plan_module.load(p, source=source.name) for p in sources.files(source)]
+        self.assertEqual(check.duplicate_ids(plans), [])
 
     def test_missing_title_is_reported(self):
         plan = FakePlan(id="no-title", has_title=False)

@@ -331,7 +331,7 @@ Cursor plans get `project` and prompt lineage from Cursor's agent transcripts,
 matched by name; a `stop` hook keeps their status current. The
 [matching rule](https://github.com/kjiwa/pentimento/blob/main/docs/integrations.md#cursor)
 is in the integrations guide.
-Antigravity plans read their own conversation's transcript, so they need no
+Live Antigravity plans read their own conversation's transcript, so they need no
 matching, and a `PostToolUse` hook keeps their status current
 ([setup](https://github.com/kjiwa/pentimento/blob/main/docs/integrations.md#antigravity)).
 
@@ -346,6 +346,7 @@ matching, and a `PostToolUse` hook keeps their status current
 | `backfill` | gap-fill intent/created/project/parent; advance status |
 | `hook` | run as a PostToolUse hook; reads the payload on stdin |
 | `index` | write INDEX.md into the plans directory |
+| `archive` | copy Antigravity plans into the plans directory |
 | `check` | validate lineage, vocabulary, status, and tags; exits 1 on any finding |
 | `history <id>` | session-touch history for a plan |
 | `completion <shell>` | print a shell integration script |

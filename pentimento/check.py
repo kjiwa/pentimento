@@ -106,7 +106,7 @@ def _duplicate_ids(plans):
         Finding(
             "duplicate-id",
             p.id,
-            f"duplicate id across sources (second occurrence from {p.source})",
+            f"duplicate id; second occurrence at {p.path}",
         )
         for p in duplicate_ids(plans)
     ]

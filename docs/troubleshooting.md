@@ -96,7 +96,7 @@ what the status signals derive.
 | `self-parent` | `parent` is the plan's own id. | `pentimento set <id> --clear-parent`. |
 | `cross-project-parent` | `parent` resolves to a plan in a different `project`. | `pentimento set <id> --project <name>` on whichever plan is wrong. |
 | `cycle` | Following `parent` links eventually loops back to the plan itself. | `pentimento set <id> --parent <id>`, or `--clear-parent`, on one plan in the chain. |
-| `duplicate-id` | Two plans share an id: a filename stem used by two sources, or by two Antigravity conversations. | Rename one of the files. |
+| `duplicate-id` | Two plans share an id: a filename stem used by two sources, or by two Antigravity conversations. | Rename one of the files, and remove any [archived copy](integrations.md#antigravity) under the old name. |
 | `off-vocabulary-status` | `status` isn't one of `not-started`, `partial`, `complete`, `superseded`, `unknown`. | `pentimento set <id> --status <value>`. |
 | `off-vocabulary-intent` | `intent` isn't one of `active`, `queued`, `someday`, `abandoned`, `unset`. | `pentimento set <id> --intent <value>`. |
 | `missing-title` | The body has no H1, so `title` falls back to the plan id. | Add a '# Title' line to the plan body. |

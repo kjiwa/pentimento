@@ -4,11 +4,9 @@
 
 Added: `pentimento archive` copies new or changed Antigravity plans and their
 sidecars into `antigravity/` in the plans directory. Antigravity plans are read
-from that archive too, when the brain no longer has them.
+from that archive too, when the brain no longer has them or cannot read them.
 
-Changed: a plan in an earlier directory of a source shadows the one at the same
-relative path in a later directory, so a Cursor plan in both default directories
-is listed once instead of raising `duplicate-id`.
+Changed: a `duplicate-id` finding names the path of the second plan.
 
 ## 0.1.30
 

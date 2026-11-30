@@ -1358,13 +1358,20 @@ def cmd_index(_args) -> int:
     return 0
 
 
+def _nothing_to_archive() -> str:
+    brain = sources_module.antigravity_brain()
+    if brain.exists():
+        return "no changes"
+    return f"no changes; no Antigravity brain at {_display_path(brain)}"
+
+
 def cmd_archive(args) -> int:
     changed, failures = archive_module.run(dry_run=args.dry_run)
     for key in changed:
         print(key)
     if not changed:
         if not failures:
-            print("no changes")
+            print(_nothing_to_archive())
     elif args.dry_run:
         print(f"{counts.plural(len(changed), 'plan')} would be archived (dry run)")
     else:

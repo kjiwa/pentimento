@@ -82,14 +82,13 @@ class FilesTests(_EnvIsolated):
         found = sources.files(source)
         self.assertEqual([p.name for p in found], ["refactor-auth.plan.md"])
 
-    def test_an_earlier_directory_shadows_a_same_named_plan(self):
-        first, second = self.directory / "one", self.directory / "two"
-        for directory, names in ((first, ("a",)), (second, ("a", "b"))):
+    def test_same_named_cursor_plans_are_both_found(self):
+        directories = [self.directory / "one", self.directory / "two"]
+        for directory in directories:
             directory.mkdir()
-            for name in names:
-                (directory / f"{name}.plan.md").write_text("# Plan\n")
-        source = sources.Source(name="cursor", directories=[first, second], suffix=".plan.md")
-        self.assertEqual(sources.files(source), [first / "a.plan.md", second / "b.plan.md"])
+            (directory / "a.plan.md").write_text("# Plan\n")
+        source = sources.Source(name="cursor", directories=directories, suffix=".plan.md")
+        self.assertEqual(sources.files(source), [d / "a.plan.md" for d in directories])
 
 
 def _plan(brain: Path, conversation: str, name: str = "plan.md", sidecar: bool = True) -> Path:
@@ -127,6 +126,13 @@ class AntigravitySourceTests(_EnvIsolated):
         live = _plan(self.brain, "aaaa")
         _plan(self.archive, "aaaa")
         archived = _plan(self.archive, "bbbb")
+        self.assertEqual(sources.files(self.source), [live, archived])
+
+    def test_an_unreadable_live_plan_does_not_shadow_its_archived_copy(self):
+        live = self.brain / "aaaa" / "plan.md"
+        _plan(self.brain, "aaaa").unlink()
+        live.symlink_to(self.directory / "gone.md")
+        archived = _plan(self.archive, "aaaa")
         self.assertEqual(sources.files(self.source), [live, archived])
 
     def test_the_archive_holds_no_claude_plans(self):

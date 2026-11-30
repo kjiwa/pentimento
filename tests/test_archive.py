@@ -82,6 +82,16 @@ class RunTests(_Brain):
         self.assertEqual(archive.run(dry_run=False), ([], []))
         self.assertEqual(self.archived(), before)
 
+    def test_an_unreadable_directory_is_a_failure(self):
+        conversation = self.write(self.brain, "aaaa/plan.md").parent
+        for directory in (conversation, self.brain):
+            directory.chmod(0)
+            self.addCleanup(directory.chmod, 0o755)
+            with self.subTest(directory=directory):
+                changed, failures = archive.run(dry_run=False)
+                self.assertEqual((changed, [path for path, _ in failures]), ([], [directory]))
+            directory.chmod(0o755)
+
     def test_dry_run_writes_nothing(self):
         self.write(self.brain, "aaaa/plan.md")
         self.assertEqual(archive.run(dry_run=True), (["aaaa/plan.md"], []))
@@ -115,6 +125,12 @@ class CmdArchiveTests(_Brain):
         self.assertEqual(code, 1)
         self.assertEqual(out, ["bbbb/plan.md", f"1 plan archived to {self.archive}"])
         self.assertTrue(err.startswith(f"pentimento: cannot archive {secret}: "), err)
+
+    def test_a_missing_brain_is_named(self):
+        self.assertEqual(
+            self.run_cli(),
+            (0, [f"no changes; no Antigravity brain at {self.brain}"], ""),
+        )
 
     def test_a_failure_alone_does_not_report_no_changes(self):
         secret = self.write(self.brain, "aaaa/plan.md")

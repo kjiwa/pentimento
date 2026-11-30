@@ -13,6 +13,7 @@ pentimento set <id>... [--status STATUS | --unpin] [--intent INTENT] [--parent I
 pentimento backfill [--dry-run] [--quiet] [--only ID]... [--rederive] [--recreate]
 pentimento hook
 pentimento index
+pentimento archive [--dry-run]
 pentimento check [--format table|json|tsv] [--color auto|always|never]
 pentimento history <id> [--format table|json|tsv] [--color auto|always|never]
 pentimento completion <bash|zsh|fish>
@@ -44,6 +45,7 @@ Run `pentimento <command> --help` for that command's own examples.
 | `set <id>...` | Edits every named plan in one run. Every id is resolved first, so a miss exits 1 and writes nothing; with more than one id, each change block is headed by the plan's short id. `--dry-run` applies to all. A `--parent` that would create a cycle, counting every plan being edited, exits 2. Changes print as `field: 'old' -> 'new'`, `field: set to 'value'`, or `field: cleared`, with a parent as its short id. A `--remove-tag` that matches nothing prints `no changes; <id> has no tag '<tag>'`. |
 | `set --status` | Sets `status` and, in the same write, `pinned: true`; see the README's [Frontmatter table](../README.md#frontmatter). |
 | `hook` | Reads a `PostToolUse` payload on stdin and persists the derived fields of the one plan it wrote: fills `intent`, `created`, `project`, and `parent`, and derives `status` capped at `partial`. Only a full `backfill` advances `status` to `complete`. Always exits 0; for Antigravity, prints `{}` on stdout. |
+| `archive` | Copies each new or changed Antigravity plan and its sidecar into the [archive](integrations.md#antigravity). Prints `<conversation>/<name>.md` per copied plan, then a count, or `no changes`, naming the brain if it does not exist. A plan that fails to copy, or a directory that cannot be read, is reported on stderr, the rest are still copied, and the run exits 1. `--dry-run` writes nothing. |
 
 ## Plan ids
 
@@ -114,7 +116,7 @@ names list the valid ones.
 | Code | Meaning |
 | --- | --- |
 | `0` | Success. `pentimento hook` always exits 0. |
-| `1` | `check` found something; a plan id named on the command line matches no plan or is ambiguous; `backfill` refused to run because two plans share an id; or an I/O error, reported as `pentimento: <path>: <reason>`. |
+| `1` | `check` found something; a plan id named on the command line matches no plan or is ambiguous; `backfill` refused to run because two plans share an id; `archive` failed to read or copy something; or an I/O error, reported as `pentimento: <path>: <reason>`. |
 | `2` | Usage error: an unknown flag, an invalid value or regex, flags that conflict, a required flag missing, or a `set --parent` that would create a cycle. |
 | `141` | A reader closed the pipe early, as `\| head` does; the shell's 128 + `SIGPIPE`. |
 
@@ -128,7 +130,7 @@ Every error message goes to stderr, prefixed `pentimento: `.
 | `AGENT_SESSIONS_DIR` | `~/.claude/projects` | Claude Code's session transcripts, the source for a Claude Code plan's `project`, `parent`, `modified`, and `history`. |
 | `CURSOR_PLANS_DIR` | `~/.cursor/plans` and `~/Library/Application Support/Cursor/User/plans` (both searched) | Cursor's plan directory. Set to override the defaults; the value is an `os.pathsep`-separated list of paths, so more than one directory can be searched at once. |
 | `CURSOR_SESSIONS_DIR` | `~/.cursor/projects` | Cursor's agent transcripts, the source for a Cursor plan's `project` and prompt lineage. |
-| `ANTIGRAVITY_BRAIN_DIR` | `~/.gemini/antigravity/brain` | Antigravity's conversation directories; plan layout and exclusions in [Antigravity](integrations.md#antigravity). |
+| `ANTIGRAVITY_BRAIN_DIR` | `~/.gemini/antigravity/brain` | Antigravity's live brain, a single directory of conversations. The `antigravity/` archive under `AGENT_PLANS_DIR` is always read after it. Plan layout, exclusions, and the archive are in [Antigravity](integrations.md#antigravity). |
 | `PAGER` | `less` | Pager for `show --full`. Split with shell quoting, so `PAGER="less -S"` works. Empty disables paging. When it is `less` and `LESS` is unset, pentimento sets `LESS=FRX` so color survives and short output does not open the pager. |
 | `PENTIMENTO_COLUMNS` | unset | Default `--columns` value for `list`'s `--format table` output; same syntax. Ignored for `--format json\|tsv`. An invalid value prints `pentimento: PENTIMENTO_COLUMNS: <message>` to stderr and exits 2. |
 | `PENTIMENTO_DEBUG` | unset | When set, `pentimento hook` prints a traceback to stderr on an internal error instead of failing silently. |

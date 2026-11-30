@@ -198,11 +198,7 @@ class WidthTests(FixtureCorpusTestCase):
         ["show", HISTORY_PLAN],
         ["set", HISTORY_PLAN, "--intent", "active", "--dry-run"],
     )
-    HELPS = (
-        [],
-        *([name] for name in ("list", "tree", "show", "set", "backfill", "hook")),
-        *([name] for name in ("index", "check", "history", "completion")),
-    )
+    HELPS = ([], *([name] for name in cli.COMMANDS))
 
     def test_no_output_line_is_wider_than_the_terminal(self):
         for width in WIDTHS:

@@ -3,8 +3,10 @@
 Three harnesses are discovered: Claude Code (`~/.claude/plans/*.md`), Cursor
 (`.plan.md` files under `~/.cursor/plans` and its Application Support
 directory), and Antigravity (`~/.gemini/antigravity/brain/<conversation>/
-<name>.md`, each with a `<name>.md.metadata.json` sidecar).
-A directory that does not exist contributes nothing.
+<name>.md`, each with a `<name>.md.metadata.json` sidecar), followed by its
+archive in the same layout under `antigravity/` in the Claude plans directory.
+A directory that does not exist contributes nothing. A readable brain plan
+shadows the archived one at the same relative path.
 """
 
 from __future__ import annotations
@@ -60,15 +62,19 @@ def cursor_source() -> Source:
     )
 
 
+def antigravity_brain() -> Path:
+    default = Path.home() / ".gemini" / "antigravity" / "brain"
+    return Path(os.environ.get("ANTIGRAVITY_BRAIN_DIR", str(default)))
+
+
+def antigravity_archive() -> Path:
+    return claude_source().directories[0] / "antigravity"
+
+
 def antigravity_source() -> Source:
-    directory = Path(
-        os.environ.get(
-            "ANTIGRAVITY_BRAIN_DIR", str(Path.home() / ".gemini" / "antigravity" / "brain")
-        )
-    )
     return Source(
         name="antigravity",
-        directories=[directory],
+        directories=[antigravity_brain(), antigravity_archive()],
         suffix=plan_module.PLAN_SUFFIX,
         nested=True,
     )
@@ -96,20 +102,36 @@ def _root(source: Source, path: Path) -> Path:
 
 def files(source: Source) -> list[Path]:
     found = []
+    shadowed: set[Path] = set()
     for directory in source.directories:
         if not directory.is_dir():
             continue
         for path in sorted(directory.glob(_pattern(source))):
-            if _name_matches(source, path) and _has_sidecar(source, path):
-                found.append(path)
+            if not (_name_matches(source, path) and _has_sidecar(source, path)):
+                continue
+            key = _shadow_key(source, directory, path)
+            if key in shadowed:
+                continue
+            found.append(path)
+            if path.is_file() and os.access(path, os.R_OK):
+                shadowed.add(key)
     return found
+
+
+def _shadow_key(source: Source, directory: Path, path: Path) -> Path:
+    """Only Antigravity's directories mirror each other; elsewhere every path is distinct."""
+    return path.relative_to(directory) if source.name == "antigravity" else path
+
+
+def sidecar(path: Path) -> Path:
+    return path.with_name(path.name + _ANTIGRAVITY_SIDECAR)
 
 
 def _has_sidecar(source: Source, path: Path) -> bool:
     """Antigravity writes a sidecar for every plan artifact; a stray `.md` has none."""
     if source.name != "antigravity":
         return True
-    return path.with_name(path.name + _ANTIGRAVITY_SIDECAR).is_file()
+    return sidecar(path).is_file()
 
 
 def contains(source: Source, path: Path) -> bool:

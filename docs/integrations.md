@@ -140,7 +140,7 @@ pentimento to see it. `task.md` and `walkthrough.md`, which Antigravity writes
 there too, are not plans. The id is the filename stem, except that
 `implementation_plan.md`, the name Antigravity gives every conversation by
 default, becomes `implementation_plan-<first 8 of the conversation id>`. Set
-`ANTIGRAVITY_BRAIN_DIR` to read another directory; see
+`ANTIGRAVITY_BRAIN_DIR` to read another brain directory; see
 [reference.md](reference.md#environment-variables).
 
 One `PostToolUse` hook backfills a plan as it is edited. Copy
@@ -165,7 +165,7 @@ Cursor transcript directories need no grant, but without one, sandboxed `history
 and fields derived from those transcripts come up empty. If `status` stops
 advancing, run `pentimento check`.
 
-A plan reads its own conversation's transcript, `.system_generated/logs/
+A live plan reads its own conversation's transcript, `.system_generated/logs/
 transcript.jsonl` in the same directory, so there is no matching rule:
 
 - `project` is the name of the first working directory a command ran in that is
@@ -180,6 +180,20 @@ transcript.jsonl` in the same directory, so there is no matching rule:
   plan referencing a Claude Code parent in the same project).
 
 Like Cursor's, these transcripts feed only those fields, never `history`.
+
+Antigravity has no retention setting and conversations can be lost.
+`pentimento archive` copies each plan and its sidecar to
+`antigravity/<conversation>/` under `AGENT_PLANS_DIR`; no installed hook runs
+it. pentimento reads that archive after the brain, so an archived copy appears
+once its live plan is gone or unreadable. To restore, clone or sync the plans
+directory.
+
+- `archive` deletes nothing, but overwrites any copy that differs from its live
+  plan. Keep the plans directory under version control.
+- A renamed or deleted live plan leaves its copy, which then appears. Remove the
+  copy to drop the plan.
+- An archived plan has no transcript. Run `pentimento backfill` before
+  `archive`, or `project` stays empty and `created` comes from file times.
 
 ## `check` in CI
 

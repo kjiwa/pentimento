@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
-from pentimento import check, frontmatter, times
+from pentimento import check, frontmatter, sources, times
+from pentimento import plan as plan_module
 from pentimento import touches as touches_module
 
 
@@ -19,6 +21,7 @@ class FakePlan:
     parent: str | None = None
     project: str | None = "example"
     source: str = "claude"
+    path: Path = Path("plan.md")
     has_title: bool = True
     body: str = "## Progress\n\n- [ ] todo\n"
     started: str = ""
@@ -182,6 +185,20 @@ class RunTests(unittest.TestCase):
         cursor_plan = FakePlan(id="same-id", source="cursor")
         findings = check.run([claude_plan, cursor_plan])
         self.assertTrue(any(f.code == "duplicate-id" and f.id == "same-id" for f in findings))
+        message = next(f.message for f in findings if f.code == "duplicate-id")
+        self.assertEqual(message, f"duplicate id; second occurrence at {cursor_plan.path}")
+
+    def test_a_shadowed_plan_is_not_a_duplicate_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directories = [Path(tmp) / "brain", Path(tmp) / "archive"]
+            for directory in directories:
+                path = directory / "aaaa" / "same-id.md"
+                path.parent.mkdir(parents=True)
+                path.write_text("# Same\n")
+                sources.sidecar(path).write_text("{}")
+            source = dataclasses.replace(sources.antigravity_source(), directories=directories)
+            plans = [plan_module.load(p, source=source.name) for p in sources.files(source)]
+        self.assertEqual((len(plans), check.duplicate_ids(plans)), (1, []))
 
     def test_missing_title_is_reported(self):
         plan = FakePlan(id="no-title", has_title=False)

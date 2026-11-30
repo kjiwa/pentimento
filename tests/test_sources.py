@@ -82,6 +82,14 @@ class FilesTests(_EnvIsolated):
         found = sources.files(source)
         self.assertEqual([p.name for p in found], ["refactor-auth.plan.md"])
 
+    def test_same_named_cursor_plans_are_both_found(self):
+        directories = [self.directory / "one", self.directory / "two"]
+        for directory in directories:
+            directory.mkdir()
+            (directory / "a.plan.md").write_text("# Plan\n")
+        source = sources.Source(name="cursor", directories=directories, suffix=".plan.md")
+        self.assertEqual(sources.files(source), [d / "a.plan.md" for d in directories])
+
 
 def _plan(brain: Path, conversation: str, name: str = "plan.md", sidecar: bool = True) -> Path:
     directory = brain / conversation
@@ -97,16 +105,41 @@ class AntigravitySourceTests(_EnvIsolated):
     def setUp(self):
         super().setUp()
         self.brain = self.directory / "brain"
+        self.archive = self.directory / "plans" / "antigravity"
+        os.environ["AGENT_PLANS_DIR"] = str(self.archive.parent)
         os.environ["ANTIGRAVITY_BRAIN_DIR"] = str(self.brain)
         self.source = sources.antigravity_source()
 
-    def test_uses_antigravity_brain_dir(self):
-        self.assertEqual(self.source.directories, [self.brain])
-
-    def test_default_is_under_gemini(self):
+    def test_default_is_the_gemini_brain_then_the_archive(self):
         del os.environ["ANTIGRAVITY_BRAIN_DIR"]
-        expected = Path.home() / ".gemini" / "antigravity" / "brain"
-        self.assertEqual(sources.antigravity_source().directories, [expected])
+        brain = Path.home() / ".gemini" / "antigravity" / "brain"
+        self.assertEqual(sources.antigravity_source().directories, [brain, self.archive])
+
+    def test_antigravity_brain_dir_replaces_only_the_brain(self):
+        self.assertEqual(self.source.directories, [self.brain, self.archive])
+
+    def test_finds_an_archive_only_plan(self):
+        path = _plan(self.archive, "aaaa")
+        self.assertEqual(sources.files(self.source), [path])
+
+    def test_the_brain_shadows_the_archive(self):
+        live = _plan(self.brain, "aaaa")
+        _plan(self.archive, "aaaa")
+        archived = _plan(self.archive, "bbbb")
+        self.assertEqual(sources.files(self.source), [live, archived])
+
+    def test_an_unreadable_live_plan_does_not_shadow_its_archived_copy(self):
+        live = self.brain / "aaaa" / "plan.md"
+        _plan(self.brain, "aaaa").unlink()
+        live.symlink_to(self.directory / "gone.md")
+        archived = _plan(self.archive, "aaaa")
+        self.assertEqual(sources.files(self.source), [live, archived])
+
+    def test_the_archive_holds_no_claude_plans(self):
+        path = _plan(self.archive, "aaaa")
+        claude = sources.claude_source()
+        self.assertEqual(sources.files(claude), [])
+        self.assertFalse(sources.contains(claude, path))
 
     def test_finds_plans_with_a_sidecar_one_level_down(self):
         one = _plan(self.brain, "aaaa", "gui_tests.md")

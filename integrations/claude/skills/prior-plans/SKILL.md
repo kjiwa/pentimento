@@ -23,13 +23,14 @@ Search all projects: do not pass `--project`.
    Also search the cost, security, or reliability angle of the change (`minutes|
    quota|billing`). Leave out generic words like `test` or `release`: they
    match most of the corpus. Matching is case-insensitive.
-2. `pentimento list --title '<regex>' --format json`. Titles are terse and
-   on-topic, so this is the precise pass. Over about 15 hits, the regex is too
-   broad.
+2. `pentimento list --title '<regex>' --format tsv | cut -f1-3,5,6,8,12` prints
+   id, title, status, intent, tags, project, and modified. Titles are terse and
+   on-topic, so this is the precise pass.
 3. If that finds nothing, widen to `--grep '<regex>'` (title and body) and to
-   `--tag <tag>` for tags seen in the JSON's `tags` fields.
-4. Narrow a long result with `--since 12w` or `--since YYYY-MM-DD`, or
-   `--status partial` to find work still in flight.
+   `--tag <tag>` for tags seen in the `tags` column.
+4. Over about 30 hits, the regex is too broad: drop its widest term. A topic that
+   is still that large is bounded with `--since 12w` or `--since YYYY-MM-DD`, plus a
+   second run with `--status partial` so older work still in flight is not cut off.
 
 `list` sorts oldest first; the last rows are the most recently modified.
 

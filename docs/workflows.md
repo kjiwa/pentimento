@@ -1,8 +1,9 @@
 # Workflows
 
-Task-oriented recipes: triage, reusing past decisions, supersession, lineage,
-working through `check`, auditing, scripting. Look here for what to do; for
-exact flags, see [reference.md](reference.md).
+Task-oriented recipes: triage, picking a plan back up, reusing a past decision,
+recording supersession, triaging by tag, following a thread, backfilling safely,
+working through `check`, auditing, keeping plans in git, and scripting. Look
+here for what to do; for exact flags, see [Reference](reference.md).
 
 ## Triage
 
@@ -33,7 +34,7 @@ resolves to a day, so `--since 5h` means today, not five hours ago.
 
 ## Picking a plan back up
 
-A plan often finishes with findings worth following up that you will not chase
+A plan can finish with findings worth following up that you will not chase
 today. Park it when execution ends, while you still know what it was about:
 
 ```sh
@@ -62,7 +63,7 @@ pentimento set auth-cleanup auth-docs --intent someday --add-tag growthbook
 
 ## Reusing a past decision
 
-A plan from one project often holds the reasoning a change in another project
+A plan from one project can hold the reasoning a change in another project
 needs: why a CI matrix was cut, why one service avoids a library. Search for it
 before proposing the change, across every project rather than the current one:
 
@@ -70,12 +71,12 @@ before proposing the change, across every project rather than the current one:
 pentimento list --title 'github actions|\bGHA\b|workflow|\bCI\b'
 ```
 
-Titles are terse and on-topic, so match them first. A pattern is a regex, so
-one alternation covers the abbreviations and synonyms the author might have
-used (`GHA`, `GH`, `Actions`); matching ignores case. If the title search finds
-nothing, widen to title and body with `--grep`, or to `--tag` for a tag you
-know you used. Narrow a long result with `--status partial` (work still in
-flight, the plans most likely to collide with your change) or `--since 12w`.
+Titles are terse and on-topic, so match them first; one regex alternation
+covers the abbreviations and synonyms the author used. If that finds nothing,
+widen to title and body with `--grep`, or to `--tag` for a tag you know you
+used. The
+[`prior-plans` skill](../integrations/claude/skills/prior-plans/SKILL.md) has
+the full procedure, including how to narrow a long result.
 
 Then read the plan itself, and follow its thread if the decision spans several:
 
@@ -106,8 +107,8 @@ pentimento set old-plan-id --parent new-plan-id
 (nobody's picking it up) or `active` (its replacement is what's active, but you
 still want the paper trail flagged). A corpus-wide `backfill --rederive`
 replaces or drops a `parent` set this way, since no plan reference derives it.
-See the README's [Frontmatter table](../README.md#frontmatter) for the full
-`status`/`intent` ownership rules.
+See [Frontmatter](reference.md#frontmatter) for the full `status`/`intent`
+ownership rules.
 
 ## Triaging by tag
 
@@ -131,7 +132,7 @@ pentimento set <id> <id> --add-tag <tag>
 
 ## Following a thread
 
-A topic often outgrows one plan and spawns subplans, but tagging them is manual
+A topic can outgrow one plan and spawns subplans, but tagging them is manual
 and easy to leave inconsistent — a plan filter like `--tag` then drops
 whichever subplan didn't get tagged. `tree <id>` sidesteps that by selecting
 the thread structurally: `<id>` plus every plan beneath it; see
@@ -162,14 +163,15 @@ thread.
 ## Backfilling safely
 
 With the `pentimento hook` `PostToolUse` hook and the `SessionEnd` sweep both
-installed ([docs/integrations.md](integrations.md)), derived fields stay
-persisted without a manual step; views show them either way. Run `pentimento backfill --dry-run` periodically anyway
-to confirm no unexpected churn — e.g. after installing the hooks for the first
-time, or against a corpus a harness wrote to directly. Its footer reports `N
-plans updated` (or `N plans would change (dry run)`, or `no changes`);
-`--quiet` suppresses the footer along with the id list. `--rederive` and
-`--recreate` are correction tools, not routine flags — see the README's
-[Frontmatter table](../README.md#frontmatter) for what each overwrites.
+installed ([Integrations](integrations.md)), derived fields stay
+persisted without a manual step; views show them either way. Run `pentimento
+backfill --dry-run` periodically anyway to confirm no unexpected churn — e.g.
+after installing the hooks for the first time, or against a corpus a harness
+wrote to directly. Its footer is `1 plan would change (dry run)` (`3 plans would
+change (dry run)`), `1 plan updated` (`3 plans updated`) when run for real, or
+`no changes`; `--quiet` suppresses the footer along with the id list.
+`--rederive` and `--recreate` are correction tools, not routine flags — see
+[Frontmatter](reference.md#frontmatter) for what each overwrites.
 
 ## Working through `check`
 
@@ -185,7 +187,7 @@ pentimento list --finding underivable-status --project platform --sort created
 For each plan, `show` prints its findings with their fixes above the body. Read
 the plan, then state its status; `set --status` pins it, so `check` stops
 second-guessing the plan (see
-[docs/troubleshooting.md](troubleshooting.md#check-findings)):
+[Troubleshooting](troubleshooting.md#check-findings)):
 
 ```sh
 pentimento show some-plan-id
@@ -223,9 +225,8 @@ pentimento list --finding status-behind-history
 pentimento history some-plan-id
 ```
 
-Absent history is not evidence of absent work
-([troubleshooting](troubleshooting.md#history-is-empty)). Set `status` on your
-own judgement; neither command writes anything.
+If `history` is empty, see [`history` is empty](troubleshooting.md#history-is-empty).
+Set `status` on your own judgement; neither command writes anything.
 
 ## Keeping plans in git
 
@@ -239,7 +240,7 @@ the field is computed:
 | `parent` (body-referenced) | Yes | Derived from the plan body, with no transcript involved; see [`parent` is empty](troubleshooting.md#parent-is-empty). |
 | `parent` (session-prompt-derived) | No | Derived from the originating session's first prompt, and that transcript is machine-local. |
 | `project` | No | Derived from a session's `cwd` entries, or for Cursor and Antigravity from their [transcripts](integrations.md#cursor): no session, no derivation. |
-| `modified` | No | Not a frontmatter field; see [the Frontmatter table](../README.md#frontmatter). A fresh checkout's mtime is the checkout time, and there's no session to fall back to. |
+| `modified` | No | Not a frontmatter field; see [Frontmatter](reference.md#frontmatter). A fresh checkout's mtime is the checkout time, and there's no session to fall back to. |
 | `tags`, `intent`, operator-set `status` | Yes | Operator-authored frontmatter, written by `set`, never derived — plain YAML that travels with the file. |
 
 `pentimento index` writes `INDEX.md` into the plans directory: a browsable,
@@ -250,7 +251,7 @@ themselves or serving as a static page.
 
 `check --format json|tsv` emits one record per finding: `code`, `id`,
 `message`, `hint`. `code` is the stable, greppable identifier that
-[docs/troubleshooting.md](troubleshooting.md) is indexed by; `message` is the
+[Troubleshooting](troubleshooting.md) is indexed by; `message` is the
 sentence the table prints and `hint` the fix printed under its summary.
 
 `list`, `tree`, and `show` emit the same record for every plan:

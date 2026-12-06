@@ -24,10 +24,6 @@ Type "ls *.md"
 Enter
 Sleep 2000ms
 
-Type "pentimento backfill"
-Enter
-Sleep 1500ms
-
 Type "pentimento list"
 Enter
 Sleep 2500ms
@@ -59,7 +55,24 @@ Type "clear"
 Enter
 Sleep 500ms
 
-# Act 3: drift
+# Act 3: recall
+Type "# the plan that already answered your question"
+Enter
+Sleep 1500ms
+
+Type "pentimento list --grep auth --since 12w"
+Enter
+Sleep 3000ms
+
+Type "pentimento history api-auth-cleanup"
+Enter
+Sleep 3000ms
+
+Type "clear"
+Enter
+Sleep 500ms
+
+# Act 4: drift
 Type "# the corpus drifts; check catches it"
 Enter
 Sleep 1500ms
@@ -72,7 +85,7 @@ Type "clear"
 Enter
 Sleep 500ms
 
-# Act 4: intent
+# Act 5: intent
 Type "# status is derived; intent is yours to set"
 Enter
 Sleep 1500ms
@@ -85,11 +98,19 @@ Type "pentimento list --starred"
 Enter
 Sleep 3000ms
 
+Type "# views derive on the fly; backfill writes the fields into the files"
+Enter
+Sleep 1500ms
+
+Type "pentimento backfill"
+Enter
+Sleep 2500ms
+
 Type "clear"
 Enter
 Sleep 500ms
 
-# Act 5: narrow panes lose no columns
+# Act 6: narrow panes lose no columns
 Type "# in a narrow pane, list stacks each plan and drops nothing"
 Enter
 Sleep 1500ms

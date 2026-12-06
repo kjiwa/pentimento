@@ -1,6 +1,27 @@
 # Changelog
 
+## 0.1.33
+
+Changed: `pentimento hook` also handles Cursor's `stop` payload: it backfills
+every plan, prints `{}`, and exits 1 on failure. The shipped
+`integrations/cursor/hooks.json` is that one command; an existing hook that runs
+`pentimento backfill --quiet` keeps working.
+
+Fixed: the `unreadable-file` hint names permissions only. A plan with invalid
+UTF-8 is not a finding; `set` refuses it and leaves it unchanged.
+
+Changed: `publish.yml` builds the distribution in a job without the OIDC token;
+the `pypi` environment job only publishes it.
+
+Docs: the frontmatter ownership table moved to the reference, every environment
+variable and derivation rule has one home, and the demo reel shows search and
+history and no longer implies `backfill` must run before `list`.
+
 ## 0.1.32
+
+Changed: the `prior-plans` skill lists matches as seven columns of TSV in place
+of JSON, and narrows a broad search before bounding it by date, so older work
+still in flight is not cut off.
 
 Fixed: a plan that is not valid UTF-8 is never rewritten, so `set`, `backfill`,
 and the hook no longer replace its bytes with U+FFFD. A plan that starts with a

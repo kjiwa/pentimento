@@ -16,7 +16,7 @@ _REVIEW_FIRST = "pentimento show <id>, then "
 _SET_STATUS = f"{_REVIEW_FIRST}pentimento set <id> --status <value>"
 
 HINTS = {
-    "unreadable-file": "check the file's permissions and encoding",
+    "unreadable-file": "check the file's permissions",
     "dangling-parent": "pentimento set <id> --parent <id>, or --clear-parent",
     "self-parent": "pentimento set <id> --clear-parent",
     "cross-project-parent": "pentimento set <id> --project <name> on whichever plan is wrong",

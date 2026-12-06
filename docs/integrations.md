@@ -13,7 +13,7 @@ Two hooks, split by what each field needs to be persisted:
 
 - A `PostToolUse` hook on `Write|Edit` runs `pentimento hook` after every
   plan-file write and persists that plan's derived fields on the spot; what it fills is in
-  [reference.md](reference.md#flags).
+  [Reference](reference.md#flags).
 - A `SessionEnd` hook runs `pentimento backfill` as a full sweep, which
   advances `status` to `complete`. `SessionEnd` supports a `matcher` on the
   exit reason (`clear`, `resume`, `logout`, `prompt_input_exit`, `other`) if
@@ -22,10 +22,11 @@ Two hooks, split by what each field needs to be persisted:
 
 Copy [integrations/claude/settings-snippet.json](../integrations/claude/settings-snippet.json)
 into `~/.claude/settings.json` (or `.claude/settings.json` in a project, to
-scope the hooks to that repo). `pentimento hook` always exits 0, so it never blocks a write, and Claude
-Code does not feed the changed ids it prints to the model; `backfill --quiet`
-prints nothing; keep each to the one command, and use `backfill --dry-run` from a
-terminal to see what a sweep would change before it runs unattended.
+scope the hooks to that repo). `pentimento hook` always exits 0 on a
+`PostToolUse` payload, so it never blocks a write, and `backfill --quiet`
+prints nothing. Keep each hook to that one command, and run `backfill
+--dry-run` from a terminal to see what a sweep would change before it runs
+unattended.
 
 Two gaps the hooks don't close: `--rederive` is the correction for a `parent`
 that was derived from a transient preamble reference; and a wholesale
@@ -75,10 +76,9 @@ curl -fsSL -o ~/.claude/skills/prior-plans/SKILL.md \
 ```
 
 To scope it to one repository, use `.claude/skills/prior-plans/` inside that
-repository instead. Claude Code picks the skill up in a new session; ask it to
-plan a change to a shared workflow and it should run `pentimento list --title
-...` before proposing anything. Like `/plans`, it needs `pentimento` on
-`$PATH` and reports that and stops if it is missing.
+repository instead. Claude Code picks the skill up in a new session. Like
+`/plans`, it needs `pentimento` on `$PATH` and reports that and stops if it is
+missing.
 
 ### Triage nudge
 
@@ -91,9 +91,8 @@ thread (`unadopted-tag`), with the tags to add.
 A `PostToolUse` hook on `Write|Edit` can record each plan a session writes,
 and a `Stop` hook can check those plans against that rule with `pentimento
 list --format tsv` and exit 2, which blocks the stop and returns its stderr
-to Claude. Have the message name the plan and ask for a tag and an intent to
-propose to you; both are operator-owned, so Claude should not set them
-unasked. Drop each id from the record once raised so a plan nags once, which
+to Claude. Have the message name the plan and ask Claude to propose a tag and
+an intent to you rather than set them: both are operator-owned. Drop each id from the record once raised so a plan nags once, which
 also keeps the `Stop` hook from re-firing on itself.
 
 This is a pattern to adapt, not a shipped script: the hooks depend on how
@@ -117,10 +116,10 @@ missing binary appears in that channel. If `status` stops advancing, run
 There is no per-edit hook: Cursor's plan writes and Build's todo updates fire
 no file-edit hook, so status refreshes when the agent loop ends, not on each
 edit. Set `CURSOR_PLANS_DIR` if plans live outside the default directories;
-see [reference.md](reference.md#environment-variables).
+see the [environment variables](reference.md#environment-variables).
 
 A Cursor plan's `project` and prompt lineage come from Cursor's agent
-transcripts (`CURSOR_SESSIONS_DIR`, default `~/.cursor/projects`). They feed
+transcripts (`CURSOR_SESSIONS_DIR`). They feed
 only those two fields, never `history` or `status-behind-history`.
 
 Matching is by name. Exactly one transcript must name the plan, through a
@@ -136,14 +135,14 @@ with several ancestors sharing that encoding, leaves `project` unset.
 
 ## Antigravity
 
-Antigravity writes each plan to `~/.gemini/antigravity/brain/<conversation>/<name>.md`
-with a `<name>.md.metadata.json` sidecar beside it; both are required for
-pentimento to see it. `task.md` and `walkthrough.md`, which Antigravity writes
+Antigravity writes each plan to `<conversation>/<name>.md` in its brain
+directory, with a `<name>.md.metadata.json` sidecar beside it; both are required
+for pentimento to see it. `task.md` and `walkthrough.md`, which Antigravity writes
 there too, are not plans. The id is the filename stem, except that
 `implementation_plan.md`, the name Antigravity gives every conversation by
 default, becomes `implementation_plan-<first 8 of the conversation id>`. Set
-`ANTIGRAVITY_BRAIN_DIR` to read another brain directory; see
-[reference.md](reference.md#environment-variables).
+`ANTIGRAVITY_BRAIN_DIR` to read another brain directory; see the
+[environment variables](reference.md#environment-variables).
 
 One `PostToolUse` hook backfills a plan as it is edited. Copy
 [integrations/antigravity/hooks.json](../integrations/antigravity/hooks.json) to
@@ -185,7 +184,7 @@ Like Cursor's, these transcripts feed only those fields, never `history`.
 
 Antigravity has no retention setting and conversations can be lost.
 `pentimento archive` copies each plan and its sidecar to
-`antigravity/<conversation>/` under `AGENT_PLANS_DIR`; no installed hook runs
+`antigravity/<conversation>/` under the plans directory; no installed hook runs
 it. pentimento reads that archive after the brain, so an archived copy appears
 once its live plan is gone or unreadable. To restore, clone or sync the plans
 directory.
@@ -205,5 +204,5 @@ directory.
 - run: pentimento check
 ```
 
-See [docs/troubleshooting.md](troubleshooting.md) for what each finding code
-means.
+See [Troubleshooting](troubleshooting.md#check-findings) for what each
+finding code means.

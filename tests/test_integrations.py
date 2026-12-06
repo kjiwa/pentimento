@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from pentimento import record
+
 ROOT = Path(__file__).parent.parent
 CURSOR_HOOKS = ROOT / "integrations" / "cursor" / "hooks.json"
 STOP_PAYLOAD = ROOT / "tests" / "fixtures" / "cursor" / "stop-completed.json"
@@ -39,6 +41,28 @@ class IntegrationCommandTests(unittest.TestCase):
                 if not _SINGLE_INVOCATION.fullmatch(command):
                     offenders.append(f"{path.relative_to(ROOT)}: {command}")
         self.assertEqual([], offenders)
+
+
+PRIOR_PLANS_SKILL = ROOT / "integrations" / "claude" / "skills" / "prior-plans" / "SKILL.md"
+_CUT_LIST = re.compile(r"\| cut -f([\d,-]+)` prints\s+([^.]+)\.")
+
+
+def _cut_columns(spec: str) -> list[int]:
+    columns = []
+    for part in spec.split(","):
+        first, _, last = part.partition("-")
+        columns.extend(range(int(first), int(last or first) + 1))
+    return columns
+
+
+class PriorPlansSkillTests(unittest.TestCase):
+    def test_cut_columns_are_the_fields_the_skill_names(self):
+        match = _CUT_LIST.search(PRIOR_PLANS_SKILL.read_text())
+        self.assertIsNotNone(match)
+        spec, prose = match.groups()
+        named = re.split(r",\s*(?:and\s+)?|\s+and\s+", " ".join(prose.split()))
+        selected = [record.FIELDS[column - 1] for column in _cut_columns(spec)]
+        self.assertEqual(named, selected)
 
 
 ANTIGRAVITY_HOOKS = ROOT / "integrations" / "antigravity" / "hooks.json"

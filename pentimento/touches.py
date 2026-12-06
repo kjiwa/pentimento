@@ -50,26 +50,21 @@ def load(directory: Path | None = None) -> dict[str, list[Touch]]:
     if not directory.is_dir():
         return {}
 
-    cached = cache_module.read("touches")
-    fresh: dict[str, list[dict]] = {}
     by_plan: dict[str, list[Touch]] = {}
-    for log_path in sorted(directory.rglob("*.jsonl")):
-        try:
-            cache_key = cache_module.key(log_path)
-        except OSError:
-            continue
-        serialized = cached.get(cache_key)
-        if serialized is None:
-            serialized = [dataclasses.asdict(t) for t in _touches_in(log_path)]
-        fresh[cache_key] = serialized
+    for _, serialized in cache_module.memoized(
+        "touches", sorted(directory.rglob("*.jsonl")), _serialized_touches
+    ):
         for record in serialized:
             touch = Touch(**record)
             by_plan.setdefault(touch.plan_id, []).append(touch)
-    cache_module.write("touches", fresh)
 
     for plan_touches in by_plan.values():
         plan_touches.sort(key=lambda t: t.at)
     return by_plan
+
+
+def _serialized_touches(log_path: Path) -> list[dict]:
+    return [dataclasses.asdict(t) for t in _touches_in(log_path)]
 
 
 def _touches_in(log_path: Path):

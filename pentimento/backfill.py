@@ -134,7 +134,7 @@ def run(
     }
     changed = []
     for target in plans:
-        if target.path not in rendered or rendered[target.path] == target.text:
+        if target.lossy or target.path not in rendered or rendered[target.path] == target.text:
             continue
         new_fields = new_fields_by_path[target.path]
         changed.append(target.id)

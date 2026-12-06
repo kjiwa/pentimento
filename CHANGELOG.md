@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.32
+
+Fixed: a plan that is not valid UTF-8 is never rewritten, so `set`, `backfill`,
+and the hook no longer replace its bytes with U+FFFD. A plan that starts with a
+byte order mark keeps it and is read as having its frontmatter.
+
+Fixed: a block-list `tags:` is read as tags and rewritten as one flow list, and
+`set --add-tag` no longer writes a second `tags:` key. `set` rejects an empty
+or quoted value, and checks every target before writing the first.
+
+Fixed: `status` counts `*` and `+` checkboxes and ignores checkboxes inside code
+fences. `show` renders a checkbox nested four spaces deep.
+
+Fixed: `tree` no longer marks a plan `(cycle)` when two sources hold the same id.
+A plan with no title keeps its own line in narrow output. An out-of-range
+timestamp no longer crashes `list`. An Antigravity relative `Cwd` is not taken
+as the launch directory.
+
+Changed: `publish.yml` deploys through the `pypi` environment, which admits `v*`
+tags only. The release checks lint with the pinned ruff CI uses.
+
 ## 0.1.31
 
 Added: `pentimento archive` copies new or changed Antigravity plans and their

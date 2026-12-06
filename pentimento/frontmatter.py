@@ -12,6 +12,8 @@ import dataclasses
 import json
 import re
 
+from pentimento import tags as tags_module
+
 DELIMITER = "---"
 
 NAMESPACE = "pentimento"
@@ -55,11 +57,11 @@ class Extras:
 def is_valid_value(value: str) -> bool:
     """A value survives round-tripping through a `key: value` line.
 
-    Leading/trailing whitespace, `#` (starts a comment), `: ` (looks like a
-    nested key), and newlines would all corrupt a re-emitted line or let a
-    hand-edited value inject one. Same shape of guard as `tags.is_valid`.
+    An empty value, a leading quote, leading/trailing whitespace, `#` (starts
+    a comment), `: ` (looks like a nested key), and newlines would all corrupt
+    a re-emitted line or let a hand-edited value inject one. Same shape of guard as `tags.is_valid`.
     """
-    if value != value.strip():
+    if not value or value != value.strip() or value[0] in ("'", '"'):
         return False
     return not any(bad in value for bad in ("\n", "\r", "#", ": "))
 
@@ -140,6 +142,10 @@ def clean_value(raw: str) -> str:
     return _COMMENT.split(value, maxsplit=1)[0].strip()
 
 
+def _is_tags_line(line: str | None) -> bool:
+    return line is not None and line.partition(":")[0].strip() == "tags"
+
+
 def _parse_block(
     lines: list[str],
 ) -> tuple[dict[str, str], list[str], dict[str, str], dict[str, str], list[str], bool]:
@@ -158,6 +164,8 @@ def _parse_block(
     namespaced_lines: list[str] = []
     in_namespace = False
     marker_inserted = False
+    pending_key_line = None
+    block_tags: list[str] = []
     for line in lines:
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -168,6 +176,18 @@ def _parse_block(
         if not indented and line.startswith("- "):
             in_namespace = False
             extras.append(line)
+            continue
+        if in_namespace and indented and (":" not in line or stripped.startswith("- ")):
+            if _is_tags_line(pending_key_line) and stripped.startswith("- "):
+                block_tags.append(stripped[2:].strip())
+                fields["tags"] = raw_values["tags"] = tags_module.render(
+                    tags_module.parse(",".join(block_tags))
+                )
+                continue
+            if pending_key_line is not None:
+                namespaced_lines.append(pending_key_line)
+                pending_key_line = None
+            namespaced_lines.append(line)
             continue
         if ":" not in line:
             if not in_namespace:
@@ -184,15 +204,20 @@ def _parse_block(
             continue
         if not indented:
             in_namespace = False
+            pending_key_line = None
         if indented and not in_namespace:
             extras.append(line)
             continue
         if indented and in_namespace:
+            pending_key_line = None
             if key not in FIELD_ORDER:
                 namespaced_lines.append(line)
             elif value:
                 fields[key] = value
                 raw_values[key] = raw_value.strip()
+            else:
+                pending_key_line = line
+                block_tags = []
             continue
         if value:
             fields[key] = value

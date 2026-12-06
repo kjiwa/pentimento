@@ -47,9 +47,9 @@ gh extension install kjiwa/gh-cut
 gh cut [--dry-run] <version>
 ```
 
-`<version>` is bare (`0.1.8`, not `v0.1.8`). Run it on a clean, synced `main`.
+`<version>` is bare (`0.1.32`, not `v0.1.32`). Run it on a clean, synced `main`.
 [gh-cut](https://github.com/kjiwa/gh-cut) reads the version, bump, and checks from
-`scripts/release-hooks.sh`. It runs the same checks CI runs, opens a `release-<version>` PR with
+`scripts/release-hooks.sh`. It runs the unit tests and the ruff checks (not the rest of CI), opens a `release-<version>` PR with
 the `pyproject.toml` bump, waits for its checks, and squash-merges it. GitHub
 signs the squash commit, so the release shows as Verified. It then tags the
 merged commit and creates the GitHub release from the matching `CHANGELOG.md`

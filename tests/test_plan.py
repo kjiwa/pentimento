@@ -271,3 +271,37 @@ class ByIdTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EncodingTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+
+    def test_non_utf8_plan_is_lossy_and_save_refuses_to_rewrite_it(self):
+        path = self.directory / "latin.md"
+        raw = "# Caf\xe9\n".encode("latin-1")
+        path.write_bytes(raw)
+        loaded = plan_module.load(path)
+        self.assertTrue(loaded.lossy)
+        loaded.fields["status"] = "partial"
+        with self.assertRaises(OSError):
+            plan_module.save(loaded)
+        self.assertEqual(path.read_bytes(), raw)
+
+    def test_utf8_plan_is_not_lossy(self):
+        path = self.directory / "utf8.md"
+        path.write_bytes("# Caf\u00e9\n".encode())
+        self.assertFalse(plan_module.load(path).lossy)
+
+    def test_bom_plan_parses_its_frontmatter_and_keeps_the_bom_on_save(self):
+        path = self.directory / "bom.md"
+        raw = b"\xef\xbb\xbf---\npentimento:\n  status: partial\n---\n# T\n"
+        path.write_bytes(raw)
+        loaded = plan_module.load(path)
+        self.assertEqual(loaded.fields["status"], "partial")
+        self.assertTrue(loaded.bom)
+        loaded.fields["status"] = "complete"
+        plan_module.save(loaded)
+        self.assertEqual(path.read_bytes(), raw.replace(b"partial", b"complete"))

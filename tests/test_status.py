@@ -19,6 +19,20 @@ class DeriveStatusTests(unittest.TestCase):
         body = "# Title\n\n## Progress\n- [x] one\n- [ ] two\n"
         self.assertEqual(status.derive_status(body), "partial")
 
+    def test_star_and_plus_bullets_count_as_checkboxes(self):
+        body = "# Title\n\n## Progress\n* [x] one\n+ [ ] two\n"
+        self.assertEqual(status.derive_status(body), "partial")
+
+    def test_checkboxes_inside_fences_are_ignored(self):
+        for fence in ("```", "~~~"):
+            with self.subTest(fence=fence):
+                body = f"## Progress\n- [x] one\n{fence}md\n- [ ] sample\n{fence}\n"
+                self.assertEqual(status.derive_status(body), "complete")
+
+    def test_body_checkboxes_inside_fences_are_ignored(self):
+        body = "# Title\n\n```\n- [x] sample\n```\n"
+        self.assertEqual(status.derive_status(body), "unknown")
+
     def test_prose_fallback_nothing_started(self):
         body = "# Title\n\n## Progress\nNothing started. Planning only.\n"
         self.assertEqual(status.derive_status(body), "not-started")

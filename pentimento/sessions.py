@@ -42,38 +42,25 @@ def load(directory: Path | None = None) -> dict[str, Session]:
     except OSError:
         return {}
 
-    cached = cache_module.read("sessions")
-    fresh: dict[str, dict] = {}
     by_slug: dict[str, dict] = {}
-    for project_dir in project_dirs:
-        _load_project(project_dir, cached, fresh, by_slug)
-    cache_module.write("sessions", fresh)
+    log_paths = [
+        path for project_dir in project_dirs for path in sorted(project_dir.glob("*.jsonl"))
+    ]
+    for _, partials in cache_module.memoized("sessions", log_paths, _parse_log):
+        for slug, partial in partials.items():
+            _merge_slug(by_slug, slug, partial)
 
-    roots = _launch_roots(by_slug.values())
+    roots = launch_roots(by_slug.values())
     return {
         slug: Session(
             slug=slug,
-            project=_project_name(entry["launch"], entry["cwds"] + entry["paths"], roots),
+            project=project_name(entry["launch"], entry["cwds"] + entry["paths"], roots),
             started=entry["started"] or "",
             prompt=entry["prompt"] or "",
             ended=entry["ended"] or "",
         )
         for slug, entry in by_slug.items()
     }
-
-
-def _load_project(project_dir: Path, cached: dict, fresh: dict, by_slug: dict[str, dict]) -> None:
-    for log_path in sorted(project_dir.glob("*.jsonl")):
-        try:
-            cache_key = cache_module.key(log_path)
-        except OSError:
-            continue
-        partials = cached.get(cache_key)
-        if partials is None:
-            partials = _parse_log(log_path)
-        fresh[cache_key] = partials
-        for slug, partial in partials.items():
-            _merge_slug(by_slug, slug, partial)
 
 
 def _parse_log(log_path: Path) -> dict[str, dict]:
@@ -198,20 +185,20 @@ def home_paths(record: dict) -> list[str]:
     ]
 
 
-def _launch_roots(entries) -> set[str]:
+def launch_roots(entries) -> set[str]:
     home = Path.home()
     return {
         e["launch"]
         for e in entries
-        if e["launch"] and _contains(str(home), e["launch"]) and e["launch"] != str(home)
+        if e["launch"] and contains(str(home), e["launch"]) and e["launch"] != str(home)
     }
 
 
-def _contains(root: str, path: str) -> bool:
+def contains(root: str, path: str) -> bool:
     return path == root or path.startswith(root + os.sep)
 
 
-def _project_name(launch, evidence, roots) -> str:
+def project_name(launch, evidence, roots) -> str:
     if not launch:
         return ""
     if launch == str(Path.home()):
@@ -222,12 +209,18 @@ def _project_name(launch, evidence, roots) -> str:
 def _launch_root_name(evidence, roots) -> str:
     """Home is where every terminal opens, so a session rooted there says
     nothing about intent; the launch directory its work lands in does."""
-    votes = collections.Counter()
-    for path in evidence:
-        containing = [r for r in roots if _contains(r, path)]
-        if containing:
-            votes[min(containing, key=len)] += 1
-    top = votes.most_common(2)
+    return root_vote(outermost_root(path, roots) for path in evidence) or Path.home().name
+
+
+def outermost_root(path: str, roots) -> str | None:
+    containing = [r for r in roots if contains(r, path)]
+    return min(containing, key=len) if containing else None
+
+
+def root_vote(voted) -> str:
+    """Basename of the root named most often in `voted` (`None` entries are
+    abstentions), or `""` when none leads."""
+    top = collections.Counter(root for root in voted if root).most_common(2)
     if top and (len(top) == 1 or top[0][1] > top[1][1]):
         return os.path.basename(top[0][0])
-    return Path.home().name
+    return ""

@@ -25,6 +25,26 @@ def key(path: Path) -> str:
     return f"{path}:{stat.st_size}:{stat.st_mtime_ns}"
 
 
+def memoized(namespace: str, paths, parse) -> list[tuple[Path, object]]:
+    """`parse(path)` for each path, reusing the cached result while the file's size
+    and mtime hold. Paths that cannot be stat'ed are skipped."""
+    cached = read(namespace)
+    fresh: dict = {}
+    results = []
+    for path in paths:
+        try:
+            cache_key = key(path)
+        except OSError:
+            continue
+        parsed = cached.get(cache_key)
+        if parsed is None:
+            parsed = parse(path)
+        fresh[cache_key] = parsed
+        results.append((path, parsed))
+    write(namespace, fresh)
+    return results
+
+
 def read(namespace: str) -> dict:
     try:
         data = json.loads((cache_dir() / f"{namespace}.json").read_text(encoding="utf-8"))

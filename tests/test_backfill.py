@@ -609,3 +609,28 @@ class BackfillTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EncodingIntegrityTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+
+    def test_non_utf8_plan_is_left_byte_identical(self):
+        raw = "# Caf\xe9\n\n## Progress\n- [x] done\n".encode("latin-1")
+        path = self.directory / "latin-plan.md"
+        path.write_bytes(raw)
+        plans = corpus.load_all(self.directory, sessions={})
+        self.assertEqual(backfill.run(plans), [])
+        self.assertEqual(path.read_bytes(), raw)
+
+    def test_bom_plan_with_frontmatter_gets_no_second_block(self):
+        raw = b"\xef\xbb\xbf---\npentimento:\n  status: partial\n  intent: unset\n---\n# T\n"
+        path = self.directory / "bom-plan.md"
+        path.write_bytes(raw)
+        plans = corpus.load_all(self.directory, sessions={})
+        backfill.run(plans)
+        written = path.read_bytes()
+        self.assertTrue(written.startswith(b"\xef\xbb\xbf---\n"))
+        self.assertEqual(written.count(b"pentimento:"), 1)

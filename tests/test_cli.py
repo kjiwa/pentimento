@@ -2356,6 +2356,41 @@ class HelpTextTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, 0)
 
 
+class SetIntegrityTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        _isolate_env(self, self.directory)
+
+    def test_empty_project_is_a_usage_error(self):
+        _write(self.directory, "alpha-plan", "# A\n")
+        code, _, err = _main(["set", "alpha-plan", "--project", ""])
+        self.assertEqual(code, 2)
+        self.assertIn("non-empty", err)
+
+    def test_non_utf8_target_is_refused_and_left_unchanged(self):
+        raw = "# Caf\xe9\n".encode("latin-1")
+        (self.directory / "latin-plan.md").write_bytes(raw)
+        code, _, err = _main(["set", "latin-plan", "--intent", "active"])
+        self.assertEqual(code, 1)
+        self.assertIn("not valid UTF-8", err)
+        self.assertEqual((self.directory / "latin-plan.md").read_bytes(), raw)
+
+    def test_an_unwritable_value_exits_two_and_writes_nothing(self):
+        first = '---\nparent: "x#y"\n---\n# A\n'
+        _write(self.directory, "alpha-plan", first)
+        _write(self.directory, "beta-plan", "# B\n")
+        _write(self.directory, "x#y", "# Parent\n")
+        code, _, err = _main(
+            ["set", "alpha-plan", "beta-plan", "--parent", "x#y", "--intent", "active"]
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("pentimento: invalid frontmatter value", err)
+        self.assertEqual((self.directory / "alpha-plan.md").read_text(), first)
+        self.assertEqual((self.directory / "beta-plan.md").read_text(), "# B\n")
+
+
 class MultiIdSetTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

@@ -15,15 +15,15 @@ from __future__ import annotations
 import math
 import re
 
-from pentimento import style
+from pentimento import status, style
 
 MAX_WIDTH = 100
 MIN_BODY_LINES = 5
 
 Token = tuple[str, tuple[str, ...], bool]
 
-_FENCE_RE = re.compile(r"^(```|~~~)")
-_CHECKBOX_RE = re.compile(r"^(\s*)-\s*\[([ xX])\]\s*(.*)$")
+_FENCE_RE = status.FENCE_RE
+_CHECKBOX_RE = status.CHECKBOX_RE
 _BULLET_RE = re.compile(r"^(\s*)(?:[-*]|\d+\.)\s+(.*)$")
 _INLINE_RE = re.compile(
     r"\*\*(?P<bold>.+?)\*\*|`(?P<code>.+?)`|(?<!!)\[(?P<link>[^\]]+)\]\([^)]*\)"
@@ -416,12 +416,14 @@ def render(body: str, *, on_color: bool, width: int) -> list[str]:
 
     index = 0
     count = len(lines)
+    in_list = False
     while index < count:
         line = lines[index]
         stripped = line.strip()
 
         if stripped == "":
             flush_paragraph()
+            in_list = False
             out.append("")
             index += 1
             continue
@@ -437,7 +439,7 @@ def render(body: str, *, on_color: bool, width: int) -> list[str]:
             index += 1
             continue
 
-        if line.startswith("    "):
+        if line.startswith("    ") and not in_list:
             flush_paragraph()
             while index < count and lines[index].startswith("    "):
                 out.extend(_verbatim(lines[index][4:], width, on_color=on_color))
@@ -473,6 +475,7 @@ def render(body: str, *, on_color: bool, width: int) -> list[str]:
             out.extend(
                 _wrap_with_prefix(text, width, painted_prefix, prefix_width, on_color=on_color)
             )
+            in_list = True
             continue
 
         bullet_match = _BULLET_RE.match(line)
@@ -487,6 +490,7 @@ def render(body: str, *, on_color: bool, width: int) -> list[str]:
                     text, width, prefix, style.display_width(prefix), on_color=on_color
                 )
             )
+            in_list = True
             continue
 
         if stripped.startswith(">"):

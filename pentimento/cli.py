@@ -30,7 +30,6 @@ from pentimento import (
     shortid,
     style,
     table,
-    vocabulary,
 )
 from pentimento import history as history_module
 from pentimento import hook as hook_module
@@ -1118,6 +1117,8 @@ def _apply_project_edit(target, args) -> None:
         target.fields.pop("project", None)
     elif args.project is not None:
         resolved = _resolve_project(args.project)
+        if not resolved:
+            raise UsageError("--project needs a non-empty value; use --clear-project to remove it")
         if not frontmatter.is_valid_value(resolved):
             raise UsageError(f"invalid project: '{resolved}'; {_PROJECT_FORM}")
         target.fields["project"] = resolved
@@ -1201,6 +1202,11 @@ def cmd_set(args) -> int:
         _report(error)
         return 1
 
+    for target in targets:
+        if target.lossy:
+            _report(f"{target.path}: not valid UTF-8; left unchanged")
+            return 1
+
     before = {target.id: dict(target.fields) for target in targets}
     for target in targets:
         _apply_project_edit(target, args)
@@ -1219,6 +1225,12 @@ def cmd_set(args) -> int:
     if not changed:
         print(_no_changes_message(targets, args, short_ids))
         return 0
+    try:
+        for target, _ in changed:
+            frontmatter.serialize(target.fields, target.body, target.extras)
+    except ValueError as exc:
+        _report(str(exc))
+        return 2
     _print_set_changes(changed, short_ids, args)
     if not args.dry_run:
         for target, _ in changed:
@@ -1293,7 +1305,7 @@ def cmd_hook(_args) -> int:
         if antigravity:
             sessions = _with_antigravity_workspace(sessions, target.id, text)
         changed = _backfill(
-            only={target.id}, max_status=vocabulary.PARTIAL, sessions=sessions, plans=plans
+            only={target.id}, max_status=vocabulary_module.PARTIAL, sessions=sessions, plans=plans
         )
         for plan_id in () if antigravity else changed:
             print(plan_id)
@@ -1431,7 +1443,7 @@ def _print_check_table(findings, plans, args) -> None:
 
 def cmd_check(args) -> int:
     skips = []
-    plans, sessions, touches = corpus.load_derived(skips)
+    plans, _, touches = corpus.load_derived(skips)
     _report_if_empty(plans)
     findings = check_module.run(plans, touches, skips=skips)
     if args.format == formats.TABLE:

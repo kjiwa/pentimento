@@ -96,6 +96,12 @@ class RenderTests(unittest.TestCase):
         rendered = _with_width(120, lambda: tree.render([a, b]))
         self.assertIn("(cycle)", rendered)
 
+    def test_plans_sharing_an_id_across_sources_are_not_cycles(self):
+        claude = FakePlan(id="dup", title="From claude")
+        cursor = FakePlan(id="dup", title="From cursor", source="cursor")
+        rendered = _with_width(120, lambda: tree.render([claude, cursor]))
+        self.assertNotIn("(cycle)", rendered)
+
     def test_render_grouped_always_shows_status_and_intent(self):
         p1 = FakePlan(id="p1a", title="P1A", project="p1", status="not-started", intent="unset")
         p2 = FakePlan(id="p2a", title="P2A", project="p2", status="complete", intent="active")
@@ -268,6 +274,13 @@ class AsRecordsTests(unittest.TestCase):
         self.assertEqual(records[0]["id"], "root")
         self.assertEqual(len(records[0]["children"]), 1)
         self.assertEqual(records[0]["children"][0]["id"], "child")
+
+    def test_plans_sharing_an_id_each_keep_their_children(self):
+        claude = FakePlan(id="dup", title="From claude")
+        cursor = FakePlan(id="dup", title="From cursor", source="cursor")
+        child = FakePlan(id="child", title="Child", parent="dup")
+        records = tree.as_records([claude, cursor, child])
+        self.assertEqual([len(r["children"]) for r in records], [1, 1])
 
     def test_cycle_does_not_recurse_forever(self):
         a = FakePlan(id="a", title="A", parent="b")

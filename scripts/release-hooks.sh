@@ -12,6 +12,6 @@ release_bump() {
 
 release_checks() {
   python3 -m unittest discover
-  uvx ruff check
-  uvx ruff format --check
+  uv run --only-group dev ruff check
+  uv run --only-group dev ruff format --check
 }

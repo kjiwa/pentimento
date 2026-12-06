@@ -22,7 +22,8 @@ import re
 
 from pentimento import frontmatter, vocabulary
 
-CHECKBOX_RE = re.compile(r"^\s*-\s*\[([ xX])\]", re.MULTILINE)
+CHECKBOX_RE = re.compile(r"^(\s*)[-*+]\s*\[([ xX])\]\s*(.*)$")
+FENCE_RE = re.compile(r"^(```|~~~)")
 
 TODO_ITEM_RE = re.compile(r"^\s*-(\s+)")
 TODO_STATUS_RE = re.compile(r"^status:(.*)$")
@@ -58,8 +59,24 @@ def progress_section(body: str) -> str | None:
     return "\n".join(lines[start:end])
 
 
+def _checkbox_marks(text: str) -> list[str]:
+    """The `[ ]`/`[x]` mark of each checkbox line outside a fenced code block."""
+    marks: list[str] = []
+    fence: str | None = None
+    for line in text.split("\n"):
+        opener = FENCE_RE.match(line.strip())
+        if fence is not None:
+            if line.strip().startswith(fence):
+                fence = None
+        elif opener:
+            fence = opener.group(1)
+        elif match := CHECKBOX_RE.match(line):
+            marks.append(match.group(2))
+    return marks
+
+
 def _from_checkboxes(section: str) -> str | None:
-    marks = CHECKBOX_RE.findall(section)
+    marks = _checkbox_marks(section)
     if not marks:
         return None
     checked = sum(1 for m in marks if m.lower() == "x")

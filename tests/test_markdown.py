@@ -72,6 +72,21 @@ class ListItemContinuationTests(unittest.TestCase):
         self.assertNotIn("`", joined)
 
 
+class CheckboxTests(unittest.TestCase):
+    def test_star_and_plus_bullets_render_as_checkboxes(self):
+        lines = _render("* [x] a\n+ [ ] b")
+        self.assertEqual(lines, ["[x] a", "[ ] b"])
+
+    def test_nested_checkbox_under_an_open_item_is_not_code(self):
+        lines = _render("- [ ] a\n    - [x] b")
+        self.assertEqual(lines, ["[ ] a", "    [x] b"])
+
+    def test_indented_line_after_a_blank_line_is_still_code(self):
+        lines = _render("- a\n\n    code")
+        self.assertIn("    code", lines)
+        self.assertNotIn("code", [line.strip() for line in lines if "-" in line])
+
+
 class GlyphTests(unittest.TestCase):
     def test_checked_box(self):
         lines = _render("- [x] done")

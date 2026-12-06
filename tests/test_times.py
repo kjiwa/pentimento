@@ -52,6 +52,14 @@ class LocalDayTests(unittest.TestCase):
         self.assertIsInstance(times.local_day(dt), datetime.date)
 
 
+class UnrepresentableInstantTests(unittest.TestCase):
+    def test_local_conversions_return_none_instead_of_raising(self):
+        dt = datetime.datetime(1, 1, 1, tzinfo=datetime.timezone(datetime.timedelta(hours=5)))
+        for convert in (times.local_day, times.local_date, times.local_stamp):
+            with self.subTest(convert=convert.__name__):
+                self.assertIsNone(convert(dt))
+
+
 class LocalDateTests(unittest.TestCase):
     def test_none_input_is_none(self):
         self.assertIsNone(times.local_date(None))

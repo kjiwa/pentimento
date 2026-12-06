@@ -106,6 +106,13 @@ class StackedTests(unittest.TestCase):
         lines = _render(COLUMNS, ROWS, 12).split("\n")
         self.assertEqual(lines[1:3], ["  api-auth-r", "  edesign"])
 
+    def test_an_empty_headline_falls_back_to_the_first_filled_cell(self):
+        rows = [
+            (("p1", ()), ("complete", ()), ("", ()), ("1h", ())),
+            (("p2", ()), ("partial", ()), ("", ()), ("2h", ())),
+        ]
+        self.assertEqual(_render(COLUMNS, rows, 20), "p1\n  complete  1h\np2\n  partial  2h")
+
     def test_no_header_line(self):
         self.assertNotIn("STATUS", _render(COLUMNS, ROWS, 40))
 

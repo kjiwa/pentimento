@@ -72,7 +72,6 @@ _SPECS = (
 )
 
 NAMES = tuple(name for name, _, _, _ in _SPECS)
-COLUMNS = tuple(spec[1] for spec in _SPECS)
 
 
 def render(plans, on_color: bool, *, short_ids=None, selection=None) -> str:

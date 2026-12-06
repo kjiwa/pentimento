@@ -319,6 +319,13 @@ class IsValidValueTests(unittest.TestCase):
     def test_rejects_colon_space(self):
         self.assertFalse(frontmatter.is_valid_value("a: b"))
 
+    def test_rejects_empty(self):
+        self.assertFalse(frontmatter.is_valid_value(""))
+
+    def test_rejects_leading_quote(self):
+        self.assertFalse(frontmatter.is_valid_value("'a"))
+        self.assertFalse(frontmatter.is_valid_value('"a'))
+
 
 class RoundTripPropertyTests(unittest.TestCase):
     """`serialize(*parse(text)) == text` when no field is changed."""
@@ -326,6 +333,25 @@ class RoundTripPropertyTests(unittest.TestCase):
     def assert_round_trips(self, text: str) -> None:
         fields, body, extras = frontmatter.parse(text)
         self.assertEqual(frontmatter.serialize(fields, body, extras), text)
+
+    def test_block_list_tags_are_read_and_rewritten_as_one_flow_list(self):
+        text = (
+            "---\npentimento:\n  status: partial\n  tags:\n    - b\n    - a\n"
+            "  created: 2026-01-01\n---\n# T\n"
+        )
+        fields, body, extras = frontmatter.parse(text)
+        self.assertEqual(fields["tags"], "[a, b]")
+        out = frontmatter.serialize(fields, body, extras)
+        self.assertEqual(out.count("tags:"), 1)
+        self.assertIn("  tags: [a, b]\n", out)
+        self.assertEqual(frontmatter.parse(out)[0], fields)
+
+    def test_empty_top_level_known_key_is_kept(self):
+        text = "---\nstatus:\ntags:\n- x\npentimento:\n  intent: active\n---\n# T\n"
+        fields, body, extras = frontmatter.parse(text)
+        fields["status"] = "partial"
+        out = frontmatter.serialize(fields, body, extras)
+        self.assertTrue(out.startswith("---\nstatus:\ntags:\n- x\n"))
 
     def test_plain_nested_block(self):
         self.assert_round_trips(

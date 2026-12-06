@@ -81,7 +81,7 @@ def _roots(plans, children_by_parent, key=_id_key, reverse=False, first=None):
 class _RenderContext:
     children_by_parent: dict
     lines: list
-    visited: set
+    visited: set[int]
     on_color: bool
     width: int | None
     short_ids: dict
@@ -95,7 +95,7 @@ def _render_node(ctx, plan, prefix, is_last, root_annotation=None):
     ctx.lines.append(title_line)
 
     child_prefix = prefix + (style.GLYPHS["space"] if is_last else style.GLYPHS["vertical"])
-    is_repeat = plan.id in ctx.visited
+    is_repeat = id(plan) in ctx.visited
     cells: list[style.Cell] = [(ctx.short_ids[plan.id], ())]
     cells.append((plan.status, style.STATUS_CODES.get(plan.status, ())))
     cells.append((plan.intent, style.INTENT_CODES.get(plan.intent, ())))
@@ -113,7 +113,7 @@ def _render_node(ctx, plan, prefix, is_last, root_annotation=None):
 
     if is_repeat:
         return
-    ctx.visited.add(plan.id)
+    ctx.visited.add(id(plan))
     kids = ctx.children_by_parent.get(plan.id, [])
     for index, child in enumerate(kids):
         _render_node(ctx, child, child_prefix, index == len(kids) - 1)
@@ -189,14 +189,14 @@ def as_records(plans, key=_id_key, reverse: bool = False, root_id=None) -> list[
     """Nested {record, children} tree for `formats.emit`, mirroring `render`."""
     children_by_parent = _children_by_parent(plans, key, reverse)
     roots = _roots(plans, children_by_parent, key, reverse, root_id)
-    visited: set[str] = set()
+    visited: set[int] = set()
 
     def build(plan):
         rec = record_module.as_dict(plan)
-        if plan.id in visited:
+        if id(plan) in visited:
             rec["children"] = []
             return rec
-        visited.add(plan.id)
+        visited.add(id(plan))
         rec["children"] = [build(child) for child in children_by_parent.get(plan.id, [])]
         return rec
 

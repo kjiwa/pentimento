@@ -73,17 +73,23 @@ def parse_when(text: str) -> datetime.date | None:
         return None
 
 
-def local_day(dt: datetime.datetime | None) -> datetime.date | None:
+def _local(dt: datetime.datetime | None) -> datetime.datetime | None:
     if dt is None:
         return None
-    return dt.astimezone().date()
+    try:
+        return dt.astimezone()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def local_day(dt: datetime.datetime | None) -> datetime.date | None:
+    local = _local(dt)
+    return None if local is None else local.date()
 
 
 def local_date(dt: datetime.datetime | None) -> str | None:
     day = local_day(dt)
-    if day is None:
-        return None
-    return day.strftime("%Y-%m-%d")
+    return None if day is None else day.strftime("%Y-%m-%d")
 
 
 def utc_stamp(dt: datetime.datetime | None) -> str | None:
@@ -94,9 +100,8 @@ def utc_stamp(dt: datetime.datetime | None) -> str | None:
 
 
 def local_stamp(dt: datetime.datetime | None) -> str | None:
-    if dt is None:
-        return None
-    return dt.astimezone().strftime("%Y-%m-%d %H:%M")
+    local = _local(dt)
+    return None if local is None else local.strftime("%Y-%m-%d %H:%M")
 
 
 def relative(dt: datetime.datetime, now: datetime.datetime | None = None) -> str:

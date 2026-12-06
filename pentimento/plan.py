@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import datetime
+import errno
 import os
 import re
 import tempfile
@@ -22,6 +23,8 @@ PLAN_SUFFIX = ".md"
 # id keeps those ids unique.
 ANTIGRAVITY_GENERIC_STEMS = {"implementation_plan"}
 
+_BOM = "\ufeff"
+
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 
@@ -37,6 +40,8 @@ class Plan:
     text: str = ""
     ended: str = ""
     extras: frontmatter.Extras | None = None
+    lossy: bool = False
+    bom: bool = False
     derived: dict[str, str] | None = None
     findings: list[str] = dataclasses.field(default_factory=list)
 
@@ -141,8 +146,16 @@ def _id_for(path: Path, source: str) -> str:
 
 
 def load(path: Path, sessions: dict | None = None, source: str = "claude") -> Plan:
-    with path.open(encoding="utf-8", errors="replace", newline="") as handle:
-        text = handle.read()
+    raw = path.read_bytes()
+    lossy = False
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("utf-8", errors="replace")
+        lossy = True
+    bom = text.startswith(_BOM)
+    if bom:
+        text = text[len(_BOM) :]
     fields, body, extras = frontmatter.parse(text)
     plan_id = _id_for(path, source)
     session = (sessions or {}).get(plan_id)
@@ -159,6 +172,8 @@ def load(path: Path, sessions: dict | None = None, source: str = "claude") -> Pl
         text=text,
         ended=ended,
         extras=extras,
+        lossy=lossy,
+        bom=bom,
     )
 
 
@@ -209,9 +224,11 @@ def atomic_write(path: Path, text: str, *, keep_mtime: bool = False) -> None:
 
 
 def save(plan: Plan, *, keep_mtime: bool = False) -> None:
+    if plan.lossy:
+        raise OSError(errno.EILSEQ, "not valid UTF-8; left unchanged", str(plan.path))
     text = frontmatter.serialize(plan.fields, plan.body, plan.extras)
     plan.text = text
-    atomic_write(plan.path, text, keep_mtime=keep_mtime)
+    atomic_write(plan.path, (_BOM if plan.bom else "") + text, keep_mtime=keep_mtime)
 
 
 def is_plan_file(path: Path) -> bool:

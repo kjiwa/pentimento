@@ -44,7 +44,7 @@ def _is_usable_workspace(path: object) -> bool:
     home = str(Path.home())
     if normalized == home:
         return False
-    return not sessions._contains(str(Path.home() / ".gemini"), normalized)
+    return not sessions.contains(str(Path.home() / ".gemini"), normalized)
 
 
 def antigravity_workspace(text: str) -> str | None:

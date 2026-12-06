@@ -151,6 +151,8 @@ def _stacked_record(
     width: int,
     on_color: bool,
 ) -> list[str]:
+    if not row[headline][0]:
+        headline = next((i for i, cell in enumerate(row) if cell[0]), headline)
     text, codes = row[headline]
     if columns[headline].fit == WRAP:
         head = style.wrap(text, width)

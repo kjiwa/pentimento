@@ -340,11 +340,11 @@ class HostileRecordTests(unittest.TestCase):
 
 class ProjectNameTests(unittest.TestCase):
     def test_malformed_relative_cwd_mixed_with_absolute_does_not_crash(self):
-        name = sessions._project_name("/home/user/src/project-a", [], set())
+        name = sessions.project_name("/home/user/src/project-a", [], set())
         self.assertEqual(name, "project-a")
 
     def test_all_relative_cwds_yield_empty_project(self):
-        self.assertEqual(sessions._project_name(None, [], set()), "")
+        self.assertEqual(sessions.project_name(None, [], set()), "")
 
 
 if __name__ == "__main__":

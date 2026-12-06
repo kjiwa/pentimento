@@ -95,6 +95,12 @@ class LoadTests(_Brain):
         plan = self.conversation("aaaa", [_request("x"), record])
         self.assertEqual(antigravity_sessions.load([plan])[plan.id].project, "tools")
 
+    def test_relative_cwd_is_not_a_launch_directory(self):
+        plan = self.conversation(
+            "aaaa", [_request("x"), _call("2026-10-15T22:12:00Z", Cwd="src/tools")]
+        )
+        self.assertEqual(antigravity_sessions.load([plan])[plan.id].project, "")
+
     def test_no_cwd_outside_gemini_means_no_project(self):
         plan = self.conversation("aaaa", [_request("x"), _call("2026-10-15T22:12:00Z", Cwd=GEMINI)])
         self.assertEqual(antigravity_sessions.load([plan])[plan.id].project, "")

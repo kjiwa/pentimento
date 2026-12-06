@@ -31,21 +31,14 @@ def load(plans, directory: Path | None = None) -> dict[str, sessions.Session]:
     if not directory.is_dir():
         return {}
 
-    cached = cache_module.read("cursor_sessions")
-    fresh: dict[str, dict] = {}
     by_name: dict[str, list[dict]] = collections.defaultdict(list)
-    for log_path in sorted(directory.glob("*/agent-transcripts/*/*.jsonl")):
-        try:
-            cache_key = cache_module.key(log_path)
-        except OSError:
-            continue
-        parsed = cached.get(cache_key)
-        if parsed is None:
-            parsed = _parse_transcript(log_path)
-        fresh[cache_key] = parsed
+    for _, parsed in cache_module.memoized(
+        "cursor_sessions",
+        sorted(directory.glob("*/agent-transcripts/*/*.jsonl")),
+        _parse_transcript,
+    ):
         for name in set(parsed["names"]):
             by_name[name].append(parsed)
-    cache_module.write("cursor_sessions", fresh)
 
     plans = [p for p in plans if p.source == "cursor"]
     claimed = collections.Counter(_plan_name(p) for p in plans)

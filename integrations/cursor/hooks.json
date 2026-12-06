@@ -3,7 +3,7 @@
   "hooks": {
     "stop": [
       {
-        "command": "if pentimento backfill --quiet >/dev/null; then echo '{}'; else exit 1; fi"
+        "command": "pentimento hook"
       }
     ]
   }

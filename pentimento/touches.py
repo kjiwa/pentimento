@@ -30,7 +30,7 @@ from pentimento import sessions
 
 _DELEGATION_TOOLS = {"Agent", "Task"}
 _WORK_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"} | _DELEGATION_TOOLS
-_TOOLS = _WORK_TOOLS | {"Read"}
+TOOLS = _WORK_TOOLS | {"Read"}
 _PATH_KEYS = ("file_path", "notebook_path", "path")
 _SLUG_KEY = '"slug":"'
 _PLAN_PATH = re.compile(r"/plans/([^/\"\s]+?)\.(?:plan\.)?md")
@@ -116,7 +116,7 @@ def _touches_in_record(record: dict):
         if not isinstance(block, dict) or block.get("type") != "tool_use":
             continue
         tool = block.get("name")
-        if tool not in _TOOLS:
+        if tool not in TOOLS:
             continue
         for plan_id in _PLAN_PATH.findall(_scanned_text(tool, block.get("input", {}))):
             yield Touch(plan_id=plan_id, session="", tool=tool, at=at, cwd=cwd)

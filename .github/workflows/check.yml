@@ -63,9 +63,7 @@ jobs:
         with:
           python-version: '3.x'
       - run: pip install -e .
-      - run: |
-          npm ci --prefix tests/e2e
-          echo "$PWD/tests/e2e/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: npm ci --prefix tests/e2e
       - run: sh tests/e2e/claude.sh
 
   release-check:
@@ -84,3 +82,6 @@ jobs:
 
   privacy:
     uses: kjiwa/.github/.github/workflows/privacy.yml@main
+
+  one-language:
+    uses: kjiwa/.github/.github/workflows/one-language.yml@main

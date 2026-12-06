@@ -658,11 +658,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_command(
         sub,
         "hook",
-        "run as a PostToolUse hook; reads the payload on stdin",
+        "run as a PostToolUse or Cursor stop hook; reads the payload on stdin",
         description=(
-            "Read a PostToolUse payload on stdin and backfill\n"
+            "Read a hook payload on stdin. A PostToolUse payload backfills\n"
             "frontmatter for the plan just written, deriving status capped at\n"
-            f"partial. Wiring:\n{_DOCS_URL}/integrations.md"
+            "partial. Cursor's stop payload backfills every plan and prints {}.\n"
+            f"Wiring:\n{_DOCS_URL}/integrations.md"
         ),
         epilog=(
             "Examples:\n"
@@ -1286,14 +1287,23 @@ def _with_antigravity_workspace(sessions: dict, plan_id: str, text: str) -> dict
     return updated
 
 
-def cmd_hook(_args) -> int:
+def _run_cursor_stop() -> int:
+    plans, sessions = corpus.load_with_sessions()
+    duplicates = sorted({p.id for p in check_module.duplicate_ids(plans)})
+    if duplicates:
+        _report(f"duplicate plan id(s): {_quoted(duplicates)}; run `pentimento check`")
+        return 1
+    _backfill(sessions=sessions, plans=plans)
+    print("{}")
+    return 0
+
+
+def _run_post_tool_use(text: str) -> int:
     # PostToolUse treats exit 2 as blocking and surfaces other non-zero exits, so a
     # crash here would visibly interrupt every session -- fail open and silent instead.
     # Antigravity requires a JSON object on stdout, so it gets `{}` in place of plan ids.
-    text = ""
     antigravity = False
     try:
-        text = sys.stdin.read()
         antigravity = hook_module.is_antigravity(text)
         path = hook_module.touched_plan_path(text)
         if path is None:
@@ -1316,6 +1326,20 @@ def cmd_hook(_args) -> int:
         if antigravity:
             print("{}")
     return 0
+
+
+def _read_hook_payload() -> str:
+    try:
+        return sys.stdin.read()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def cmd_hook(_args) -> int:
+    text = _read_hook_payload()
+    if hook_module.is_cursor_stop(text):
+        return _run_cursor_stop()
+    return _run_post_tool_use(text)
 
 
 def cmd_backfill(args) -> int:

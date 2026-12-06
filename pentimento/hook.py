@@ -2,7 +2,8 @@
 
 Claude Code names the written file in `tool_input.file_path`; Antigravity in
 `toolCall.args.Path` (or legacy `toolCall.args.TargetFile`), and requires the
-hook to answer with a JSON object.
+hook to answer with a JSON object. Cursor's `stop` payload names no file; it
+asks for a full backfill and also requires a JSON object.
 
 No corpus or session loading here -- everything that touches the filesystem
 belongs in `cli.cmd_hook`, so this module stays trivially testable.
@@ -35,6 +36,12 @@ def _is_antigravity_payload(payload: dict | None) -> bool:
 def is_antigravity(text: str) -> bool:
     """Whether `text` is an Antigravity hook payload, which must be answered with JSON."""
     return _is_antigravity_payload(_payload(text))
+
+
+def is_cursor_stop(text: str) -> bool:
+    """Whether `text` is Cursor's `stop` hook payload, which asks for a full backfill."""
+    payload = _payload(text)
+    return payload is not None and payload.get("hook_event_name") == "stop"
 
 
 def _is_usable_workspace(path: object) -> bool:

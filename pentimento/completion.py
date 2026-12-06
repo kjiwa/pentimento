@@ -14,8 +14,8 @@ import io
 import re
 from importlib import resources
 
-from pentimento import cli as cli_module
 from pentimento import corpus, listing, shortid
+from pentimento import parser as parser_module
 from pentimento import tags as tags_module
 
 SHELLS = ("bash", "zsh", "fish")
@@ -214,7 +214,7 @@ def candidates(words) -> list[tuple[str, str]]:
     """
     words = list(words) if words else [""]
     word = words[-1]
-    parser = cli_module.build_parser()
+    parser = parser_module.build_parser()
     if len(words) == 1:
         return _top_level_candidates(parser, word)
 

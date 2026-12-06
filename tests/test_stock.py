@@ -106,9 +106,7 @@ class StockInstallTests(unittest.TestCase):
 
     def _expected(self) -> dict[str, dict]:
         plans, sessions = corpus.load_with_sessions()
-        derived = backfill.derive_all(
-            plans, sessions, touches.load(), rederive=False, recreate=False, max_status=None
-        )
+        derived = backfill.derive_all(plans, sessions, touches.load())
         return {p.id: derived[p.path] for p in plans}
 
     def test_source_has_no_curation(self):

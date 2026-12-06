@@ -44,7 +44,7 @@ _make_workdirs() {
   CAPTURE_DIR=$(mktemp -d "${_make_workdirs_tmp%/}/pentimento-capture.XXXXXX")
   readonly CAPTURE_DIR
 
-  # `show` collapses $HOME to ~ before printing a path (cli.py:_display_path),
+  # `show` collapses $HOME to ~ before printing a path (show.py:display_path),
   # so a fixture under $HOME appears in captured output in this form too.
   _make_workdirs_display=$FIXTURE_DIR
   # shellcheck disable=SC2088 # literal ~ prefix, not meant to expand

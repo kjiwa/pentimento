@@ -175,7 +175,7 @@ class BackfillTests(unittest.TestCase):
             ),
         }
         plans = corpus.load_all(self.directory, sessions=session_sessions)
-        backfill.run(plans, session_sessions, rederive=True)
+        backfill.run(plans, session_sessions, options=backfill.Options(rederive=True))
 
         reloaded = corpus.by_id(
             corpus.load_all(self.directory, sessions=session_sessions), "root-plan"
@@ -255,7 +255,7 @@ class BackfillTests(unittest.TestCase):
             "---\n\n# Root\n",
         )
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, {}, rederive=True)
+        backfill.run(plans, {}, options=backfill.Options(rederive=True))
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
         self.assertEqual(reloaded.fields["project"], "kept-project")
@@ -360,7 +360,7 @@ class BackfillTests(unittest.TestCase):
             "---\n\n# Root\n\n## Progress\n- [ ] todo\n",
         )
         plans = corpus.load_all(self.directory, sessions={})
-        changed = backfill.run(plans, rederive=True)
+        changed = backfill.run(plans, options=backfill.Options(rederive=True))
         self.assertEqual(changed, ["root-plan"])
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
@@ -373,7 +373,7 @@ class BackfillTests(unittest.TestCase):
             "---\nstatus: superseded\nintent: unset\n---\n\n# Root\n\n## Progress\n- [x] done\n",
         )
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, rederive=True)
+        backfill.run(plans, options=backfill.Options(rederive=True))
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
         self.assertEqual(reloaded.fields["status"], "superseded")
@@ -386,7 +386,7 @@ class BackfillTests(unittest.TestCase):
             "# Root\n\n## Progress\n- [ ] todo\n",
         )
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, rederive=True)
+        backfill.run(plans, options=backfill.Options(rederive=True))
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
         self.assertEqual(reloaded.fields["status"], "complete")
@@ -399,7 +399,7 @@ class BackfillTests(unittest.TestCase):
             "---\nstatus: complete\nintent: unset\n---\n\n# Root\n\n## Progress\n- [ ] todo\n",
         )
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, rederive=True)
+        backfill.run(plans, options=backfill.Options(rederive=True))
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
         self.assertEqual(reloaded.fields["status"], "not-started")
@@ -420,7 +420,7 @@ class BackfillTests(unittest.TestCase):
             ),
         }
         plans = corpus.load_all(self.directory, sessions=session_sessions)
-        backfill.run(plans, session_sessions, rederive=True)
+        backfill.run(plans, session_sessions, options=backfill.Options(rederive=True))
 
         reloaded = corpus.by_id(
             corpus.load_all(self.directory, sessions=session_sessions), "root-plan"
@@ -544,7 +544,7 @@ class BackfillTests(unittest.TestCase):
     def test_max_status_caps_absent_status_to_cap(self):
         _write(self.directory, "root-plan", "# Root\n\n## Progress\n- [x] done\n")
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, max_status="partial")
+        backfill.run(plans, options=backfill.Options(max_status="partial"))
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
         self.assertEqual(reloaded.fields["status"], "partial")
@@ -557,7 +557,7 @@ class BackfillTests(unittest.TestCase):
             "---\nstatus: partial\nintent: unset\n---\n\n# Root\n\n## Progress\n- [x] done\n",
         )
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, max_status="partial")
+        backfill.run(plans, options=backfill.Options(max_status="partial"))
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
         self.assertEqual(reloaded.fields["status"], "partial")
@@ -565,7 +565,7 @@ class BackfillTests(unittest.TestCase):
     def test_max_status_clamps_complete_to_partial(self):
         _write(self.directory, "root-plan", "# Root\n\n## Progress\n- [x] done\n")
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, max_status="partial")
+        backfill.run(plans, options=backfill.Options(max_status="partial"))
 
         reloaded = corpus.by_id(corpus.load_all(self.directory, sessions={}), "root-plan")
         self.assertEqual(reloaded.fields["status"], "partial")
@@ -600,10 +600,10 @@ class BackfillTests(unittest.TestCase):
     def test_max_status_is_idempotent(self):
         _write(self.directory, "root-plan", "# Root\n\n## Progress\n- [x] done\n")
         plans = corpus.load_all(self.directory, sessions={})
-        backfill.run(plans, max_status="partial")
+        backfill.run(plans, options=backfill.Options(max_status="partial"))
 
         reloaded_plans = corpus.load_all(self.directory, sessions={})
-        changed = backfill.run(reloaded_plans, max_status="partial")
+        changed = backfill.run(reloaded_plans, options=backfill.Options(max_status="partial"))
         self.assertEqual(changed, [])
 
 

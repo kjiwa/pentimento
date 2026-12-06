@@ -97,18 +97,9 @@ def parse(text: str) -> tuple[dict[str, str], str, Extras | None]:
     if closing_index is None:
         return {}, text, None
 
-    fields, raw_lines, unknown_lines, raw_values, namespaced_lines, has_block = _parse_block(
-        lines[1:closing_index]
-    )
+    fields, extras = _parse_block(lines[1:closing_index])
+    extras.newline = nl
     body = nl.join(lines[closing_index + 1 :])
-    extras = Extras(
-        lines=raw_lines,
-        newline=nl,
-        unknown_lines=unknown_lines,
-        raw_values=raw_values,
-        namespaced_lines=namespaced_lines,
-        has_block=has_block,
-    )
     return fields, body, extras
 
 
@@ -146,9 +137,99 @@ def _is_tags_line(line: str | None) -> bool:
     return line is not None and line.partition(":")[0].strip() == "tags"
 
 
-def _parse_block(
-    lines: list[str],
-) -> tuple[dict[str, str], list[str], dict[str, str], dict[str, str], list[str], bool]:
+@dataclasses.dataclass
+class _BlockState:
+    fields: dict[str, str] = dataclasses.field(default_factory=dict)
+    extras: Extras = dataclasses.field(default_factory=lambda: Extras(lines=[]))
+    in_namespace: bool = False
+    pending_key_line: str | None = None
+    block_tags: list[str] = dataclasses.field(default_factory=list)
+
+
+def _keep_outside_namespace(state: _BlockState, line: str) -> None:
+    if not state.in_namespace:
+        state.extras.lines.append(line)
+
+
+def _flush_left_item(state: _BlockState, line: str) -> None:
+    state.in_namespace = False
+    state.extras.lines.append(line)
+
+
+def _namespace_item(state: _BlockState, line: str, stripped: str) -> None:
+    if _is_tags_line(state.pending_key_line) and stripped.startswith("- "):
+        state.block_tags.append(stripped[2:].strip())
+        rendered = tags_module.render(tags_module.parse(",".join(state.block_tags)))
+        state.fields["tags"] = state.extras.raw_values["tags"] = rendered
+        return
+    if state.pending_key_line is not None:
+        state.extras.namespaced_lines.append(state.pending_key_line)
+        state.pending_key_line = None
+    state.extras.namespaced_lines.append(line)
+
+
+def _open_namespace(state: _BlockState) -> None:
+    state.in_namespace = True
+    if not state.extras.has_block:
+        state.extras.lines.append(_MARKER)
+        state.extras.has_block = True
+
+
+def _namespaced_key(state: _BlockState, line: str, key: str, value: str, raw_value: str) -> None:
+    state.pending_key_line = None
+    if key not in FIELD_ORDER:
+        state.extras.namespaced_lines.append(line)
+    elif value:
+        state.fields[key] = value
+        state.extras.raw_values[key] = raw_value.strip()
+    else:
+        state.pending_key_line = line
+        state.block_tags = []
+
+
+def _top_level_key(state: _BlockState, line: str, key: str, value: str, raw_value: str) -> None:
+    state.in_namespace = False
+    state.pending_key_line = None
+    if not value:
+        state.extras.lines.append(line)
+        return
+    state.fields[key] = value
+    if key in FIELD_ORDER:
+        state.extras.raw_values[key] = raw_value.strip()
+    else:
+        state.extras.unknown_lines[key] = line
+
+
+def _key_line(state: _BlockState, line: str, indented: bool) -> None:
+    key, _, raw_value = line.partition(":")
+    key = key.strip()
+    value = clean_value(raw_value)
+    if not indented and key == NAMESPACE and not value:
+        _open_namespace(state)
+    elif not indented:
+        _top_level_key(state, line, key, value, raw_value)
+    elif state.in_namespace:
+        _namespaced_key(state, line, key, value, raw_value)
+    else:
+        state.extras.lines.append(line)
+
+
+def _handle_line(state: _BlockState, line: str) -> None:
+    stripped = line.strip()
+    indented = line[:1] in (" ", "\t")
+    if not stripped or stripped.startswith("#"):
+        _keep_outside_namespace(state, line)
+    elif not indented and line.startswith("- "):
+        _flush_left_item(state, line)
+    elif state.in_namespace and indented and (":" not in line or stripped.startswith("- ")):
+        _namespace_item(state, line, stripped)
+    elif ":" not in line:
+        _keep_outside_namespace(state, line)
+    else:
+        _key_line(state, line, indented)
+
+
+def _parse_block(lines: list[str]) -> tuple[dict[str, str], Extras]:
     """Parse pentimento fields while capturing everything else verbatim.
 
     A comment or blank line inside the pentimento block is dropped (there is
@@ -157,80 +238,12 @@ def _parse_block(
     -- comments, blank lines, and unrecognized content are preserved in
     `extras` so they survive a re-emit unchanged.
     """
-    fields: dict[str, str] = {}
-    extras: list[str] = []
-    unknown_lines: dict[str, str] = {}
-    raw_values: dict[str, str] = {}
-    namespaced_lines: list[str] = []
-    in_namespace = False
-    marker_inserted = False
-    pending_key_line = None
-    block_tags: list[str] = []
+    state = _BlockState()
     for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            if not in_namespace:
-                extras.append(line)
-            continue
-        indented = line[:1] in (" ", "\t")
-        if not indented and line.startswith("- "):
-            in_namespace = False
-            extras.append(line)
-            continue
-        if in_namespace and indented and (":" not in line or stripped.startswith("- ")):
-            if _is_tags_line(pending_key_line) and stripped.startswith("- "):
-                block_tags.append(stripped[2:].strip())
-                fields["tags"] = raw_values["tags"] = tags_module.render(
-                    tags_module.parse(",".join(block_tags))
-                )
-                continue
-            if pending_key_line is not None:
-                namespaced_lines.append(pending_key_line)
-                pending_key_line = None
-            namespaced_lines.append(line)
-            continue
-        if ":" not in line:
-            if not in_namespace:
-                extras.append(line)
-            continue
-        key, _, raw_value = line.partition(":")
-        key = key.strip()
-        value = clean_value(raw_value)
-        if not indented and key == NAMESPACE and not value:
-            in_namespace = True
-            if not marker_inserted:
-                extras.append(_MARKER)
-                marker_inserted = True
-            continue
-        if not indented:
-            in_namespace = False
-            pending_key_line = None
-        if indented and not in_namespace:
-            extras.append(line)
-            continue
-        if indented and in_namespace:
-            pending_key_line = None
-            if key not in FIELD_ORDER:
-                namespaced_lines.append(line)
-            elif value:
-                fields[key] = value
-                raw_values[key] = raw_value.strip()
-            else:
-                pending_key_line = line
-                block_tags = []
-            continue
-        if value:
-            fields[key] = value
-            if key in FIELD_ORDER:
-                raw_values[key] = raw_value.strip()
-            else:
-                unknown_lines[key] = line
-        else:
-            extras.append(line)
-    has_block = marker_inserted
-    if not has_block:
-        extras.insert(0, _MARKER)
-    return fields, extras, unknown_lines, raw_values, namespaced_lines, has_block
+        _handle_line(state, line)
+    if not state.extras.has_block:
+        state.extras.lines.insert(0, _MARKER)
+    return state.fields, state.extras
 
 
 def serialize(fields: dict[str, str], body: str, extras: Extras | None = None) -> str:

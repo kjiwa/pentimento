@@ -402,121 +402,129 @@ def _squeeze(lines: list[str]) -> list[str]:
     return out
 
 
+def _fence(
+    lines: list[str], index: int, marker: str, width: int, *, on_color: bool
+) -> tuple[list[str], int]:
+    out: list[str] = []
+    index += 1
+    while index < len(lines) and lines[index].strip() != marker:
+        out.extend(_verbatim(lines[index], width, on_color=on_color))
+        index += 1
+    return out, index + 1
+
+
+def _indented_code(
+    lines: list[str], index: int, width: int, *, on_color: bool
+) -> tuple[list[str], int]:
+    out: list[str] = []
+    while index < len(lines) and lines[index].startswith("    "):
+        out.extend(_verbatim(lines[index][4:], width, on_color=on_color))
+        index += 1
+    return out, index
+
+
+def _list_marker(line: str, *, on_color: bool) -> tuple[int, str, str, str] | None:
+    """(indent, text, painted prefix, plain prefix) when `line` opens a list item."""
+    if match := _CHECKBOX_RE.match(line):
+        spaces, mark, text = match.groups()
+        checked = mark.lower() == "x"
+        glyph = GLYPHS["checked"] if checked else GLYPHS["unchecked"]
+        codes = (style.GREEN,) if checked else ()
+        painted = " " * len(spaces) + style.paint(glyph, *codes, on=on_color) + " "
+        return len(spaces), text, painted, " " * len(spaces) + glyph + " "
+    if match := _BULLET_RE.match(line):
+        spaces, text = match.groups()
+        prefix = " " * len(spaces) + GLYPHS["bullet"] + " "
+        return len(spaces), text, prefix, prefix
+    return None
+
+
+def _list_item(
+    lines: list[str],
+    index: int,
+    marker: tuple[int, str, str, str],
+    width: int,
+    *,
+    on_color: bool,
+) -> tuple[list[str], int]:
+    indent, text, painted_prefix, plain_prefix = marker
+    extra, index = _continuation(lines, index + 1, len(lines), indent)
+    text = f"{text} {extra}" if extra else text
+    prefix_width = style.display_width(plain_prefix)
+    return _wrap_with_prefix(text, width, painted_prefix, prefix_width, on_color=on_color), index
+
+
+def _blockquote(
+    lines: list[str], index: int, width: int, *, on_color: bool
+) -> tuple[list[str], int]:
+    quote_lines = []
+    while index < len(lines) and lines[index].strip().startswith(">"):
+        quote_lines.append(lines[index].strip()[1:].strip())
+        index += 1
+    plain_tokens = [(word, (), glued) for word, _, glued in _inline(" ".join(quote_lines))]
+    wrapped = _wrap(plain_tokens, width, 2, 2, on_color=False)
+    return [style.paint(line, style.DIM, on=on_color) for line in wrapped], index
+
+
+def _block(
+    lines: list[str], index: int, width: int, *, on_color: bool, in_list: bool
+) -> tuple[list[str], int, bool] | None:
+    """Render the block starting at `index` as (lines, next index, is a list item).
+
+    None when the line is paragraph prose.
+    """
+    line = lines[index]
+    stripped = line.strip()
+    if fence := _FENCE_RE.match(stripped):
+        return (*_fence(lines, index, fence.group(1), width, on_color=on_color), False)
+    if line.startswith("    ") and not in_list:
+        return (*_indented_code(lines, index, width, on_color=on_color), False)
+    if heading := re.match(r"^(#{2,6})\s+(.*)$", stripped):
+        rendered = _heading(heading.group(2), len(heading.group(1)), width, on_color=on_color)
+        return rendered, index + 1, False
+    if stripped.startswith("|"):
+        return (*_table(lines, index, len(lines), width, on_color=on_color), False)
+    if marker := _list_marker(line, on_color=on_color):
+        return (*_list_item(lines, index, marker, width, on_color=on_color), True)
+    if stripped.startswith(">"):
+        return (*_blockquote(lines, index, width, on_color=on_color), False)
+    if stripped in _RULES:
+        return [style.paint(GLYPHS["rule"] * width, style.DIM, on=on_color)], index + 1, False
+    return None
+
+
+def _flush_paragraph(paragraph: list[str], out: list[str], width: int, *, on_color: bool) -> None:
+    if not paragraph:
+        return
+    text = " ".join(line.strip() for line in paragraph)
+    paragraph.clear()
+    out.extend(_wrap(_inline(text), width, 0, 0, on_color=on_color))
+
+
 def render(body: str, *, on_color: bool, width: int) -> list[str]:
     lines = body.split("\n")
     out: list[str] = []
     paragraph: list[str] = []
-
-    def flush_paragraph():
-        if not paragraph:
-            return
-        text = " ".join(line.strip() for line in paragraph)
-        paragraph.clear()
-        out.extend(_wrap(_inline(text), width, 0, 0, on_color=on_color))
-
     index = 0
-    count = len(lines)
     in_list = False
-    while index < count:
+    while index < len(lines):
         line = lines[index]
-        stripped = line.strip()
-
-        if stripped == "":
-            flush_paragraph()
+        if line.strip() == "":
+            _flush_paragraph(paragraph, out, width, on_color=on_color)
             in_list = False
             out.append("")
             index += 1
             continue
-
-        fence = _FENCE_RE.match(stripped)
-        if fence:
-            flush_paragraph()
-            marker = fence.group(1)
-            index += 1
-            while index < count and lines[index].strip() != marker:
-                out.extend(_verbatim(lines[index], width, on_color=on_color))
-                index += 1
+        block = _block(lines, index, width, on_color=on_color, in_list=in_list)
+        if block is None:
+            paragraph.append(line)
             index += 1
             continue
-
-        if line.startswith("    ") and not in_list:
-            flush_paragraph()
-            while index < count and lines[index].startswith("    "):
-                out.extend(_verbatim(lines[index][4:], width, on_color=on_color))
-                index += 1
-            continue
-
-        heading_match = re.match(r"^(#{2,6})\s+(.*)$", stripped)
-        if heading_match:
-            flush_paragraph()
-            marks = heading_match.group(1)
-            out.extend(_heading(heading_match.group(2), len(marks), width, on_color=on_color))
-            index += 1
-            continue
-
-        if stripped.startswith("|"):
-            flush_paragraph()
-            table_lines, index = _table(lines, index, count, width, on_color=on_color)
-            out.extend(table_lines)
-            continue
-
-        checkbox_match = _CHECKBOX_RE.match(line)
-        if checkbox_match:
-            flush_paragraph()
-            spaces, mark, text = checkbox_match.groups()
-            checked = mark.lower() == "x"
-            glyph = GLYPHS["checked"] if checked else GLYPHS["unchecked"]
-            codes = (style.GREEN,) if checked else ()
-            plain_prefix = " " * len(spaces) + glyph + " "
-            painted_prefix = " " * len(spaces) + style.paint(glyph, *codes, on=on_color) + " "
-            prefix_width = style.display_width(plain_prefix)
-            extra, index = _continuation(lines, index + 1, count, len(spaces))
-            text = f"{text} {extra}" if extra else text
-            out.extend(
-                _wrap_with_prefix(text, width, painted_prefix, prefix_width, on_color=on_color)
-            )
-            in_list = True
-            continue
-
-        bullet_match = _BULLET_RE.match(line)
-        if bullet_match:
-            flush_paragraph()
-            spaces, text = bullet_match.groups()
-            prefix = " " * len(spaces) + GLYPHS["bullet"] + " "
-            extra, index = _continuation(lines, index + 1, count, len(spaces))
-            text = f"{text} {extra}" if extra else text
-            out.extend(
-                _wrap_with_prefix(
-                    text, width, prefix, style.display_width(prefix), on_color=on_color
-                )
-            )
-            in_list = True
-            continue
-
-        if stripped.startswith(">"):
-            flush_paragraph()
-            quote_lines = [stripped[1:].strip()]
-            index += 1
-            while index < count and lines[index].strip().startswith(">"):
-                quote_lines.append(lines[index].strip()[1:].strip())
-                index += 1
-            text = " ".join(quote_lines)
-            plain_tokens = [(word, (), glued) for word, _, glued in _inline(text)]
-            for wrapped in _wrap(plain_tokens, width, 2, 2, on_color=False):
-                out.append(style.paint(wrapped, style.DIM, on=on_color))
-            continue
-
-        if stripped in _RULES:
-            flush_paragraph()
-            rule = GLYPHS["rule"] * width
-            out.append(style.paint(rule, style.DIM, on=on_color))
-            index += 1
-            continue
-
-        paragraph.append(line)
-        index += 1
-
-    flush_paragraph()
+        _flush_paragraph(paragraph, out, width, on_color=on_color)
+        rendered, index, is_list_item = block
+        out.extend(rendered)
+        in_list = in_list or is_list_item
+    _flush_paragraph(paragraph, out, width, on_color=on_color)
     return _squeeze(out)
 
 

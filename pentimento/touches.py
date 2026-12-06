@@ -70,11 +70,11 @@ def _serialized_touches(log_path: Path) -> list[dict]:
 def _touches_in(log_path: Path):
     found: list[Touch] = []
     slug = None
-    for line in _lines(log_path):
+    for line in sessions.read_lines(log_path):
         names_plan = "/plans/" in line
         if not names_plan and (slug or _SLUG_KEY not in line):
             continue
-        record = _parse(line)
+        record = sessions.parse_record(line)
         if record is None:
             continue
         slug = slug or _slug_of(record)
@@ -84,36 +84,16 @@ def _touches_in(log_path: Path):
     return [dataclasses.replace(t, session=session) for t in found]
 
 
-def _lines(log_path: Path):
-    try:
-        with log_path.open(encoding="utf-8", errors="replace") as handle:
-            yield from handle
-    except OSError:
-        return
-
-
-def _parse(line: str) -> dict | None:
-    try:
-        record = json.loads(line)
-    except json.JSONDecodeError:
-        return None
-    return record if isinstance(record, dict) else None
-
-
 def _slug_of(record: dict) -> str | None:
     slug = record.get("slug")
     return slug if isinstance(slug, str) and slug else None
 
 
 def _touches_in_record(record: dict):
-    message = record.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if not isinstance(content, list):
-        return
     at = record.get("timestamp", "")
     cwd = record.get("cwd", "")
-    for block in content:
-        if not isinstance(block, dict) or block.get("type") != "tool_use":
+    for block in sessions.content_blocks(record):
+        if block.get("type") != "tool_use":
             continue
         tool = block.get("name")
         if tool not in TOOLS:

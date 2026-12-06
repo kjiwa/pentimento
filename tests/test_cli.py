@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from pentimento import cli, corpus, listing, sessions
+from pentimento import cli, corpus, listing, selection, sessions
 from tests import _header_block, _silenced, _subparsers_action
 
 
@@ -629,13 +629,17 @@ class CmdGrepProjectLimitTests(unittest.TestCase):
 
     def test_project_dot_resolves_to_the_current_directory_name(self):
         _write(self.directory, "root-plan", "---\nproject: example\n---\n\n# Root\n")
-        with mock.patch("pentimento.cli.Path.cwd", return_value=Path("/home/user/src/example")):
+        with mock.patch(
+            "pentimento.selection.Path.cwd", return_value=Path("/home/user/src/example")
+        ):
             matched = json.loads(self._run_json(["list", "--project", ".", "--format", "json"]))
         self.assertEqual([p["id"] for p in matched], ["root-plan"])
 
     def test_set_project_dot_writes_the_current_directory_name(self):
         _write(self.directory, "root-plan", "# Root\n")
-        with mock.patch("pentimento.cli.Path.cwd", return_value=Path("/home/user/src/example")):
+        with mock.patch(
+            "pentimento.selection.Path.cwd", return_value=Path("/home/user/src/example")
+        ):
             args = cli.build_parser().parse_args(["set", "root-plan", "--project", "."])
             with _silenced():
                 self.assertEqual(cli.cmd_set(args), 0)
@@ -926,7 +930,7 @@ class CmdShowTests(unittest.TestCase):
 
     def test_path_under_home_is_collapsed_to_a_tilde(self):
         _write(self.directory, "root-plan", "# Root\n")
-        with mock.patch("pentimento.cli.Path.home", return_value=self.directory):
+        with mock.patch("pentimento.show.Path.home", return_value=self.directory):
             header = self._show_header_lines("root-plan", "200")
         self.assertEqual(header[1], "path: ~/root-plan.md")
 
@@ -1563,7 +1567,9 @@ class CmdListSortTests(unittest.TestCase):
 
         args = cli.build_parser().parse_args(["list", "--format", "json"])
         plans = corpus.load_all(self.directory)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         self.assertEqual([p.id for p in ordered], ["older-plan", "newer-plan"])
 
     def test_order_desc_puts_newest_modified_first(self):
@@ -1574,7 +1580,9 @@ class CmdListSortTests(unittest.TestCase):
 
         args = cli.build_parser().parse_args(["list", "--order", "desc"])
         plans = corpus.load_all(self.directory)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         self.assertEqual([p.id for p in ordered], ["newer-plan", "older-plan"])
 
     def test_id_sort_is_ascending_by_default(self):
@@ -1582,7 +1590,9 @@ class CmdListSortTests(unittest.TestCase):
         _write(self.directory, "a-plan", "# A\n")
         args = cli.build_parser().parse_args(["list", "--sort", "id"])
         plans = corpus.load_all(self.directory)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         self.assertEqual([p.id for p in ordered], ["a-plan", "b-plan"])
 
     def test_status_sort_ranks_lifecycle_order(self):
@@ -1590,13 +1600,17 @@ class CmdListSortTests(unittest.TestCase):
         _write(self.directory, "new-plan", "---\nstatus: not-started\n---\n\n# New\n")
         args = cli.build_parser().parse_args(["list", "--sort", "status"])
         plans = corpus.load_all(self.directory)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         self.assertEqual([p.id for p in ordered], ["new-plan", "done-plan"])
 
     def _sorted_ids(self, *argv):
         args = cli.build_parser().parse_args(["list", *argv])
         plans = corpus.load_all(self.directory)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         return [p.id for p in ordered]
 
     def _write_dated(self, name, mtime, extra=""):
@@ -1676,7 +1690,9 @@ class CmdListSortTests(unittest.TestCase):
         _write(self.directory, "glowing-penguin", "---\ncreated: 2026-08-11\n---\n\n# Penguin\n")
         args = cli.build_parser().parse_args(["list", "--sort", "created"])
         plans = corpus.load_all(self.directory)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         self.assertEqual([p.id for p in ordered], ["glowing-penguin", "recent-plan"])
 
     def test_created_sort_falls_back_to_created_at_on_a_tie(self):
@@ -1688,7 +1704,9 @@ class CmdListSortTests(unittest.TestCase):
         }
         args = cli.build_parser().parse_args(["list", "--sort", "created"])
         plans = corpus.load_all(self.directory, sessions=started)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         self.assertEqual([p.id for p in ordered], ["second-plan", "first-plan"])
 
     def test_created_sort_does_not_raise_on_missing_or_junk_created(self):
@@ -1696,7 +1714,9 @@ class CmdListSortTests(unittest.TestCase):
         _write(self.directory, "junk-created", "---\ncreated: not-a-date\n---\n\n# Junk\n")
         args = cli.build_parser().parse_args(["list", "--sort", "created"])
         plans = corpus.load_all(self.directory)
-        ordered = sorted(plans, key=cli._sort_key(args, plans), reverse=cli._sort_descending(args))
+        ordered = sorted(
+            plans, key=selection.sort_key(args, plans), reverse=selection.sort_descending(args)
+        )
         self.assertEqual({p.id for p in ordered}, {"no-created-field", "junk-created"})
 
 

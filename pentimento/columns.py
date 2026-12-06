@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import dataclasses
 
+from pentimento import style
+
 ALL = "all"
 
 
@@ -22,16 +24,12 @@ class EmptySelectionError(ValueError):
     """A relative selection removed every column."""
 
 
-def _quoted(names) -> str:
-    return ", ".join(f"'{name}'" for name in names)
-
-
 def _error(message: str, valid: tuple[str, ...]) -> ValueError:
     return ValueError(f"{message}; valid columns: {', '.join(valid)}")
 
 
 def _unknown_error(bad: set[str], valid: tuple[str, ...]) -> ValueError:
-    return _error(f"unknown column: {_quoted(sorted(bad))}", valid)
+    return _error(f"unknown column: {style.quoted(sorted(bad))}", valid)
 
 
 def parse(spec: str, valid: tuple[str, ...]) -> Selection:
@@ -56,7 +54,7 @@ def parse(spec: str, valid: tuple[str, ...]) -> Selection:
             raise _unknown_error(unknown, valid)
         duplicates = {name for name in absolute if absolute.count(name) > 1}
         if duplicates:
-            raise _error(f"duplicate column: {_quoted(sorted(duplicates))}", valid)
+            raise _error(f"duplicate column: {style.quoted(sorted(duplicates))}", valid)
         return Selection(absolute=tuple(absolute), add=frozenset(), remove=frozenset())
 
     if any(len(segment) == 1 for segment in relative):

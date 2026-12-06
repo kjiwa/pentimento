@@ -83,6 +83,10 @@ def paint(text: str, *codes: str, on: bool) -> str:
     return "".join(codes) + text + RESET
 
 
+def quoted(values) -> str:
+    return ", ".join(f"'{value}'" for value in values)
+
+
 def terminal_width() -> int | None:
     """`COLUMNS` if set, else the tty width on a tty, else `None` (unbounded)."""
     columns = os.environ.get("COLUMNS", "")

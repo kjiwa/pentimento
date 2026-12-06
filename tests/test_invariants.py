@@ -12,7 +12,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from pentimento import cli, corpus, cursor_sessions, frontmatter, sessions, sources, touches
+from pentimento import (
+    cli,
+    corpus,
+    cursor_sessions,
+    frontmatter,
+    selection,
+    sessions,
+    sources,
+    touches,
+)
 
 ROOT = Path(__file__).parent.parent
 HISTORY_PLAN = "api-auth-cleanup"
@@ -83,21 +92,21 @@ def _shape(nodes) -> list:
 
 class OrderTests(FixtureCorpusTestCase):
     def test_desc_is_asc_reversed_for_every_sort_key(self):
-        for key in cli.SORT_CHOICES:
+        for key in selection.SORT_CHOICES:
             with self.subTest(command="list", sort=key):
                 asc = [r["id"] for r in _json(["list", "--sort", key])]
                 desc = [r["id"] for r in _json(["list", "--sort", key, "--order", "desc"])]
                 self.assertEqual(desc, asc[::-1])
 
     def test_tree_desc_mirrors_asc_for_every_sort_key(self):
-        for key in cli.SORT_CHOICES:
+        for key in selection.SORT_CHOICES:
             with self.subTest(command="tree", sort=key):
                 asc = _shape(_json(["tree", "--sort", key]))
                 desc = _shape(_json(["tree", "--sort", key, "--order", "desc"]))
                 self.assertEqual(desc, _mirror(asc))
 
     def test_flattened_tree_desc_visits_the_same_plans_as_list_desc(self):
-        for key in cli.SORT_CHOICES:
+        for key in selection.SORT_CHOICES:
             with self.subTest(sort=key):
                 _, rows = _tsv(["tree", "--sort", key, "--order", "desc"])
                 self.assertEqual(

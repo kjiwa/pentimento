@@ -43,7 +43,7 @@ def load(plans) -> dict[str, sessions.Session]:
         if plan.path.parent / TRANSCRIPT in parsed_by_path
     }
 
-    roots = sessions.launch_roots(parsed_by_plan.values())
+    roots = sessions.launch_roots(p["launch"] for p in parsed_by_plan.values())
     return {
         plan_id: sessions.Session(
             slug=plan_id,

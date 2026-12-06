@@ -77,14 +77,8 @@ def _parse_transcript(log_path: Path) -> dict:
 
 
 def _tool_calls(record: dict):
-    message = record.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    for block in content if isinstance(content, list) else []:
-        if (
-            isinstance(block, dict)
-            and block.get("type") == "tool_use"
-            and isinstance(block.get("input"), dict)
-        ):
+    for block in sessions.content_blocks(record):
+        if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
             yield block.get("name"), block["input"]
 
 

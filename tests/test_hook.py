@@ -185,6 +185,21 @@ class TouchedPlanPathTests(unittest.TestCase):
             with self.subTest(text):
                 self.assertFalse(hook.is_antigravity(text))
 
+    def test_is_cursor_stop(self):
+        for name in ("stop-completed.json", "stop-aborted.json"):
+            with self.subTest(name):
+                self.assertTrue(hook.is_cursor_stop(_fixture("cursor", name)))
+        for name in ("after-file-edit.json",):
+            with self.subTest(name):
+                self.assertFalse(hook.is_cursor_stop(_fixture("cursor", name)))
+        self.assertFalse(hook.is_cursor_stop(_fixture("claude", "post-tool-use-write.json")))
+        self.assertFalse(hook.is_cursor_stop(_fixture("antigravity", "stop.json")))
+        self.assertTrue(hook.is_cursor_stop(json.dumps({"hook_event_name": "stop"})))
+        self.assertFalse(hook.is_cursor_stop(json.dumps({"hook_event_name": "Stop"})))
+        for text in ("", "not json", "[]", "null"):
+            with self.subTest(text):
+                self.assertFalse(hook.is_cursor_stop(text))
+
     def test_empty_string_is_none(self):
         self.assertIsNone(hook.touched_plan_path(""))
 

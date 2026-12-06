@@ -344,7 +344,7 @@ matching, and a `PostToolUse` hook keeps their status current
 | `show <id>` | H1, frontmatter, and the rendered body |
 | `set <id>...` | rewrite frontmatter in place |
 | `backfill` | gap-fill intent/created/project/parent; advance status |
-| `hook` | run as a PostToolUse hook; reads the payload on stdin |
+| `hook` | run as a PostToolUse or Cursor stop hook; reads the payload on stdin |
 | `index` | write INDEX.md into the plans directory |
 | `archive` | copy Antigravity plans into the plans directory |
 | `check` | validate lineage, vocabulary, status, and tags; exits 1 on any finding |

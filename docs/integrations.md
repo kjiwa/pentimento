@@ -101,12 +101,14 @@ your harness names sessions and where it keeps state.
 
 ## Cursor
 
-One `stop` hook runs `pentimento backfill` when the agent loop ends. Copy
+One `stop` hook runs `pentimento hook` when the agent loop ends; it backfills
+every plan. Copy
 [integrations/cursor/hooks.json](../integrations/cursor/hooks.json) to
 `~/.cursor/hooks.json`, or merge its `stop` entry into an existing file;
-Cursor reloads hooks on save. The command discards `backfill` output and
-prints `{}` because Cursor expects JSON on stdout. On failure it exits 1 with
-the error on stderr, and Cursor shows it in the Hooks output channel.
+Cursor reloads hooks on save. The hook prints `{}` because Cursor expects
+JSON on stdout. On failure it exits 1 with the error on stderr, and Cursor
+shows it in the Hooks output channel. A `hooks.json` that still runs
+`pentimento backfill --quiet` keeps working.
 
 Cursor runs the hook with its own `PATH`, so `pentimento` must be on it; a
 missing binary appears in that channel. If `status` stops advancing, run

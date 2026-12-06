@@ -1864,6 +1864,41 @@ class BackfillFooterTests(unittest.TestCase):
         self.assertEqual(out.getvalue(), "")
 
 
+class CmdHookCursorStopTests(unittest.TestCase):
+    PAYLOAD = (Path(__file__).parent / "fixtures" / "cursor" / "stop-completed.json").read_text()
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        _isolate_env(self, self.directory)
+
+    def _run_hook(self) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(sys, "stdin", io.StringIO(self.PAYLOAD)):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = cli.cmd_hook(None)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_stop_runs_a_full_backfill_and_prints_empty_json(self):
+        _write(self.directory, "one", "# One\n\n## Progress\n- [x] done\n")
+        _write(self.directory, "two", "# Two\n\n## Progress\n- [x] done\n")
+        self.assertEqual(self._run_hook(), (0, "{}\n", ""))
+        for plan_id in ("one", "two"):
+            self.assertIn("status:", (self.directory / f"{plan_id}.md").read_text())
+
+    def test_stop_with_no_plans_prints_empty_json(self):
+        self.assertEqual(self._run_hook(), (0, "{}\n", ""))
+
+    def test_stop_fails_with_the_error_on_stderr(self):
+        _write(self.directory, "one", "# One\n\n## Progress\n- [x] done\n")
+        with mock.patch("pentimento.cli.check_module.duplicate_ids") as duplicates:
+            duplicates.return_value = [mock.Mock(id="one")]
+            code, stdout, stderr = self._run_hook()
+        self.assertEqual((code, stdout), (1, ""))
+        self.assertIn("duplicate plan id", stderr)
+
+
 class CmdHookTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

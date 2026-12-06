@@ -5,7 +5,8 @@
 #
 # Usage: sh tests/e2e/claude.sh
 #
-# Needs `claude` and `pentimento` on PATH and a free loopback port. Runs in a
+# Needs `pentimento` on PATH, `claude` on PATH or in tests/e2e/node_modules/.bin
+# (`npm ci --prefix tests/e2e`), and a free loopback port. Runs in a
 # throwaway HOME with a dummy `ANTHROPIC_AUTH_TOKEN`, so no subscription or
 # API key is used and nothing outside the temp directory is touched. A `claude`
 # that runs longer than CLAUDE_TIMEOUT seconds fails the script.
@@ -24,9 +25,21 @@ _cleanup() {
 }
 
 _fail() {
-  echo "e2e failed: $1" >&2
-  [ ! -f "$WORK_DIR/requests.log" ] || echo "requests logged: $(wc -l <"$WORK_DIR/requests.log")" >&2
+  printf 'e2e failed: %s\n' "$1" >&2
+  if [ -f "$WORK_DIR/requests.log" ]; then
+    _fail_requests=$(wc -l <"$WORK_DIR/requests.log")
+    printf 'requests logged: %s\n' "$_fail_requests" >&2
+  fi
   exit 1
+}
+
+_require_tools() {
+  for _rt_tool in "$@"; do
+    if ! command -v "$_rt_tool" >/dev/null 2>&1; then
+      printf 'e2e failed: %s is required but not installed\n' "$_rt_tool" >&2
+      exit 1
+    fi
+  done
 }
 
 _start_server() {
@@ -56,12 +69,14 @@ _watch() {
 
 _run_claude() {
   mkdir -p "$WORK_DIR/project"
+  _run_claude_port=$(cat "$WORK_DIR/port")
   (
     cd -- "$WORK_DIR/project"
-    ANTHROPIC_BASE_URL="http://127.0.0.1:$(cat "$WORK_DIR/port")" \
-      ANTHROPIC_AUTH_TOKEN=e2e \
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
-      claude -p "Write the sample plan." --permission-mode bypassPermissions
+    ANTHROPIC_BASE_URL="http://127.0.0.1:$_run_claude_port"
+    ANTHROPIC_AUTH_TOKEN=e2e
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    export ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+    exec claude -p "Write the sample plan." --permission-mode bypassPermissions
   ) &
   _run_claude_pid=$!
   _watch "$_run_claude_pid"
@@ -78,32 +93,22 @@ _assert_output_has() {
 }
 
 _assert_tools_offered() {
-  _assert_tools_offered_missing=$(PYTHONPATH="$ROOT" python3 -c '
-import json, sys
-from pentimento import touches
-offered = set()
-for line in open(sys.argv[1]):
-    offered |= {t.get("name") for t in json.loads(line)["request"].get("tools") or []}
-print(" ".join(sorted(touches._TOOLS - offered - set(sys.argv[2].split()))))
-' "$WORK_DIR/requests.log" "$UNOFFERED_TOOLS") || _fail "could not read the offered tools"
+  _assert_tools_offered_missing=$(PYTHONPATH="$ROOT" python3 "$ROOT/tests/e2e/offered_tools.py" \
+    "$WORK_DIR/requests.log" "$UNOFFERED_TOOLS") || _fail "could not read the offered tools"
   [ -z "$_assert_tools_offered_missing" ] ||
     _fail "touches matches tools the CLI does not offer: $_assert_tools_offered_missing"
 }
 
-main() {
-  ROOT=$(cd -- "$(dirname "$0")/../.." && pwd)
-  readonly ROOT
-  WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pentimento-e2e.XXXXXX")
-  readonly WORK_DIR
-  trap _cleanup EXIT
-  trap 'exit 130' INT TERM
+_isolate_environment() {
   unset CLAUDE_CONFIG_DIR AGENT_PLANS_DIR AGENT_SESSIONS_DIR \
     CURSOR_PLANS_DIR CURSOR_SESSIONS_DIR ANTIGRAVITY_BRAIN_DIR ANTHROPIC_API_KEY
   readonly HOME="$WORK_DIR/home"
   readonly XDG_CACHE_HOME="$WORK_DIR/cache"
   export HOME XDG_CACHE_HOME
   mkdir -p "$HOME/.claude"
+}
 
+_check_stock_install() {
   _start_server
   _run_claude
   [ -f "$HOME/.claude/plans/$PLAN_ID.md" ] || _fail "the scripted Write never created the plan"
@@ -111,8 +116,10 @@ main() {
   grep -q "status: not-started" "$HOME/.claude/plans/$PLAN_ID.md" ||
     _fail "a read command rewrote the plan"
   _assert_tools_offered
-  echo "e2e ok: no hooks, status derived live for $PLAN_ID"
+  printf 'e2e ok: no hooks, status derived live for %s\n' "$PLAN_ID"
+}
 
+_check_hooks() {
   rm "$HOME/.claude/plans/$PLAN_ID.md"
   cp "$ROOT/integrations/claude/settings-snippet.json" "$HOME/.claude/settings.json"
   _run_claude
@@ -120,7 +127,23 @@ main() {
 
   grep -q "status: partial" "$HOME/.claude/plans/$PLAN_ID.md" || _fail "the hooks did not persist status"
   _assert_output_has authored history "$PLAN_ID"
-  echo "e2e ok: hooks derived status for $PLAN_ID"
+  printf 'e2e ok: hooks derived status for %s\n' "$PLAN_ID"
+}
+
+main() {
+  ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+  readonly ROOT
+  PATH="$ROOT/tests/e2e/node_modules/.bin:$PATH"
+  export PATH
+  _require_tools claude pentimento python3
+  WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pentimento-e2e.XXXXXX")
+  readonly WORK_DIR
+  trap _cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  _isolate_environment
+  _check_stock_install
+  _check_hooks
 }
 
 main "$@"

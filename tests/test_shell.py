@@ -8,11 +8,13 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).parent.parent
 _REGEX_GREP = re.compile(r'grep\s+-(?![A-Za-z]*F)[A-Za-z]+\s+"\$')
+_INLINE_PYTHON = re.compile(r"\bpython3?\s+-c\b")
 
 
 def _in_work_tree() -> bool:
@@ -53,7 +55,21 @@ class ShellFileTests(unittest.TestCase):
     def test_sh_and_bash_files_pass_shellcheck(self):
         paths = _files(".sh", ".bash")
         self.assertTrue(paths)
-        self.assertEqual([], _failures(["shellcheck"], paths))
+        self.assertEqual([], _failures(["shellcheck", "-x"], paths))
+
+    @unittest.skipUnless(shutil.which("dash"), "dash is not installed")
+    def test_sh_files_parse_under_dash(self):
+        paths = _files(".sh")
+        self.assertTrue(paths)
+        self.assertEqual([], _failures(["dash", "-n"], paths))
+
+    def test_sh_files_hold_no_inline_python(self):
+        offenders = []
+        for path in _files(".sh"):
+            for number, line in enumerate((_REPO_ROOT / path).read_text().splitlines(), 1):
+                if _INLINE_PYTHON.search(line):
+                    offenders.append(f"{path}:{number}: {line.strip()}")
+        self.assertEqual([], offenders)
 
     @unittest.skipUnless(shutil.which("zsh"), "zsh is not installed")
     def test_zsh_files_parse(self):
@@ -74,6 +90,34 @@ class ShellFileTests(unittest.TestCase):
                 if _REGEX_GREP.search(line):
                     offenders.append(f"{path}:{number}: {line.strip()}")
         self.assertEqual([], offenders)
+
+
+@unittest.skipUnless(shutil.which("awk"), "awk is not installed")
+class SpliceTests(unittest.TestCase):
+    def _splice(self, readme: str) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "README.md").write_text(readme)
+            (Path(tmp) / "new.txt").write_text("new\n")
+            return subprocess.run(
+                ["awk", "-v", "marker=a", "-v", f"contentfile={tmp}/new.txt"]
+                + ["-f", str(_REPO_ROOT / "demo" / "splice.awk"), f"{tmp}/README.md"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+    def test_replaces_the_body_between_markers(self):
+        result = self._splice("x\n<!-- sample:a -->\nold\n<!-- /sample -->\ny\n")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(
+            result.stdout, "x\n<!-- sample:a -->\n```\nnew\n```\n<!-- /sample -->\ny\n"
+        )
+
+    def test_missing_opening_marker_fails(self):
+        self.assertEqual(self._splice("x\n").returncode, 1)
+
+    def test_missing_closing_marker_fails(self):
+        self.assertEqual(self._splice("<!-- sample:a -->\nold\n").returncode, 1)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,8 @@ _write_session() {
   _write_session_tool=$6
   _write_session_plan_path=$7
 
-  _write_session_ts=$(_stamp_days_ago "$_write_session_days_ago" | sed -n '3p')
+  _write_session_stamps=$(_stamp_days_ago "$_write_session_days_ago")
+  _write_session_ts=$(printf '%s\n' "$_write_session_stamps" | sed -n '3p')
 
   mkdir -p "$_write_session_dir"
   printf '{"type": "assistant", "slug": "%s", "cwd": "%s", "timestamp": "%s", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "%s", "input": {"file_path": "%s"}}]}}\n' \
@@ -99,7 +100,11 @@ _write_raw_plan() {
 
 main() {
   if [ $# -ne 1 ]; then
-    echo "usage: fixture.sh TARGET_DIR" >&2
+    printf 'usage: fixture.sh TARGET_DIR\n' >&2
+    return 1
+  fi
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf 'fixture.sh: python3 is required but not installed\n' >&2
     return 1
   fi
   SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)

@@ -6,8 +6,12 @@ release_version() {
 }
 
 release_bump() {
-  sed "s/^version = \".*\"\$/version = \"$1\"/" pyproject.toml >pyproject.toml.new
-  mv pyproject.toml.new pyproject.toml
+  if ! printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+    printf 'release_bump: %s is not MAJOR.MINOR.PATCH\n' "$1" >&2
+    return 1
+  fi
+  sed "s/^version = \".*\"\$/version = \"$1\"/" pyproject.toml >"pyproject.toml.tmp.$$"
+  mv -f "pyproject.toml.tmp.$$" pyproject.toml
 }
 
 release_checks() {

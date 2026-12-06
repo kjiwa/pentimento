@@ -1,10 +1,10 @@
 """Derive `status` from a plan's `## Progress` section, Cursor todos, or checkboxes.
 
 Three signals, in order:
-1. The `## Progress` section. Checkbox ratio (`- [x]` vs `- [ ]`): all-checked
-   is complete, all-unchecked is not-started, mixed is partial. A section with
-   no checkboxes falls back to prose such as "Nothing started" or "Planning
-   only".
+1. The `## Progress` section. Checkbox ratio (`[x]` vs `[ ]` under a `-`, `*`,
+   or `+` bullet): all-checked is complete, all-unchecked is not-started,
+   mixed is partial. A section with no checkboxes falls back to prose such as
+   "Nothing started" or "Planning only".
 2. The `todos:` frontmatter block that Cursor writes: all `pending` is
    not-started, all `completed` is complete, any other mix of `pending`,
    `in_progress`, and `completed` is partial.

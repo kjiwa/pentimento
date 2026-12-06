@@ -6,28 +6,26 @@ when the output is not what you expected.
 ## No output at all
 
 `pentimento: no plans found; searched: <directories>; set AGENT_PLANS_DIR,
-CURSOR_PLANS_DIR, or ANTIGRAVITY_BRAIN_DIR to search elsewhere` on stderr, with exit 0, means every plan
-directory is missing or empty. `AGENT_PLANS_DIR` (default
-`~/.claude/plans`), `CURSOR_PLANS_DIR`, or `ANTIGRAVITY_BRAIN_DIR` pointing at a
-directory that doesn't exist contributes nothing: a missing harness is a normal, supported state, not
-an error. Check the directories named in the message actually hold `.md` files
-(`.plan.md` for Cursor). `list`, `tree`, `index`, `backfill`, and `check`
+CURSOR_PLANS_DIR, or ANTIGRAVITY_BRAIN_DIR to search elsewhere` on stderr, with
+exit 0, means every plan directory is missing or empty; see the
+[environment variables](reference.md#environment-variables). A directory that
+doesn't exist contributes nothing: a missing harness is a normal, supported
+state, not an error. Check the directories named in the message actually hold
+`.md` files (`.plan.md` for Cursor). `list`, `tree`, `index`, `backfill`, and `check`
 print the message in every `--format`; `--format json` still prints `[]` on
 stdout.
 
 ## `project` is empty
 
 Views derive `project` from the session transcript, so it needs no `backfill`.
-It is empty when there's no transcript for that plan (nothing in
-`AGENT_SESSIONS_DIR`, default `~/.claude/projects`, records that plan's id as a
-session `slug` or shows a session writing the plan file), when the transcript
-has been pruned and `backfill` never persisted the value, or when it's a Cursor
-plan that fails the [name-match rule](integrations.md#cursor) against
-`CURSOR_SESSIONS_DIR` (default `~/.cursor/projects`), when an Antigravity
-conversation never ran a command outside `~/.gemini`, or when it's an
+It is empty when there's no transcript for that plan (nothing in the Claude Code
+session directory records that plan's id as a session `slug` or shows a session
+writing the plan file), when the transcript has been pruned and `backfill` never
+persisted the value, or when it's a Cursor plan that fails the
+[name-match rule](integrations.md#cursor), when an Antigravity conversation never ran a command outside `~/.gemini`, or when it's an
 [archived Antigravity plan](integrations.md#antigravity) copied before the value
 was persisted. Persisting it with `pentimento backfill`, or the `pentimento
-hook` `PostToolUse` hook ([docs/integrations.md](integrations.md)), keeps it
+hook` `PostToolUse` hook ([Integrations](integrations.md)), keeps it
 after the transcript goes. `pentimento set <id> --project <name>` fills a plan
 no transcript covers.
 
@@ -78,33 +76,33 @@ Two ways out:
 
 ## `check` findings
 
-Every finding's `code`, with its fix. Status findings name the signal they
-read: `'## Progress'`, `todos`, or `body checkboxes`. `check` prints the fix
-as a hint under its summary, and `--format json|tsv` carries it in `hint`;
-`show <id>` prints it with that plan's findings, minus the `pentimento show
-<id>` step it is already running.
+Every finding's `code` and what raises it. Status findings name the signal they
+read: `'## Progress'`, `todos`, or `body checkboxes`. `check` prints each
+code's fix as a hint under its summary, and `--format json|tsv` carries it in
+`hint`; `show <id>` prints it with that plan's findings, minus the `pentimento
+show <id>` step it is already running.
 
 A plan whose status is explicit is never second-guessed: one with `pinned` set
 (any `set --status` pins) or a `superseded` status. The status findings
 `underivable-status` and `status-behind-history` skip it. Only `pin-behind-progress` applies, and only when the pin sits below
 what the status signals derive.
 
-| Code | Meaning | Fix |
-| --- | --- | --- |
-| `unreadable-file` | A plan file couldn't be read, e.g. for permissions or a non-UTF-8 encoding; the message names the path and the error. Only `check` reports it; `--finding` does not take it. | Check the file's permissions and encoding. |
-| `dangling-parent` | `parent` doesn't match any plan's id. | `pentimento set <id> --parent <id>`, or `--clear-parent`. `backfill --rederive` also drops a `parent` that no longer resolves. |
-| `self-parent` | `parent` is the plan's own id. | `pentimento set <id> --clear-parent`. |
-| `cross-project-parent` | `parent` resolves to a plan in a different `project`. | `pentimento set <id> --project <name>` on whichever plan is wrong. |
-| `cycle` | Following `parent` links eventually loops back to the plan itself. | `pentimento set <id> --parent <id>`, or `--clear-parent`, on one plan in the chain. |
-| `duplicate-id` | Two plans share an id: a filename stem used by two sources, or by two Antigravity conversations. | Rename one of the files, and remove any [archived copy](integrations.md#antigravity) under the old name. |
-| `off-vocabulary-status` | `status` isn't one of `not-started`, `partial`, `complete`, `superseded`, `unknown`. | `pentimento set <id> --status <value>`. |
-| `off-vocabulary-intent` | `intent` isn't one of `active`, `queued`, `someday`, `abandoned`, `unset`. | `pentimento set <id> --intent <value>`. |
-| `missing-title` | The body has no H1, so `title` falls back to the plan id. | Add a '# Title' line to the plan body. |
-| `malformed-tag` | A tag doesn't match `^[a-z0-9][a-z0-9._/-]*$`. | `pentimento set <id> --remove-tag <bad> --add-tag <fixed>`. |
-| `underivable-status` | The plan has a `pentimento:` block, `status` is `unknown`, and no status signal derives anything better; see [`status: unknown`](#status-unknown). | Add a checklist to '## Progress', or `pentimento show <id>`, then `pentimento set <id> --status <value>`. |
-| `status-behind-history` | The plan has a `pentimento:` block, `status` is `not-started` or `unknown`, but a later session, other than the one that wrote the plan, edited, wrote, or delegated work on the plan; sessions that only read it don't count (`pentimento history <id>` lists both). | Tick the plan's '## Progress', or `pentimento history <id>`, then `pentimento set <id> --status <value>` (pins). This finding never fires the other way, so a plan with no history isn't flagged as unworked. |
-| `pin-behind-progress` | `pinned` is set, but a status signal derives a further-along `status` than the pinned one. | `pentimento show <id>`, then `pentimento set <id> --status <value>`, or `pentimento set <id> --unpin` to hand the status back to `backfill`. |
-| `unadopted-tag` | The plan has no tags, but its parent is tagged and at least one tagged sibling exists; the thread's evidence is the tags the parent and every tagged sibling share, and the message names them. Any tag on the plan clears the finding. | `pentimento set <id> --add-tag <tag>`; `set` takes several ids, so one command clears a thread. |
+| Code | Meaning |
+| --- | --- |
+| `unreadable-file` | A plan file couldn't be read: the operating system refused it (permissions, a dangling symlink, a directory named `*.md`). The message names the path and the error. Only `check` reports it; `--finding` does not take it. A file that is not valid UTF-8 is not a finding: it is read with replacement characters, and `set` refuses to write it. |
+| `dangling-parent` | `parent` doesn't match any plan's id. `backfill --rederive` also drops a `parent` that no longer resolves. |
+| `self-parent` | `parent` is the plan's own id. |
+| `cross-project-parent` | `parent` resolves to a plan in a different `project`. |
+| `cycle` | Following `parent` links eventually loops back to the plan itself. |
+| `duplicate-id` | Two plans share an id: a filename stem used by two sources, or by two Antigravity conversations. Remove any [archived copy](integrations.md#antigravity) under the old name too. |
+| `off-vocabulary-status` | `status` isn't one of `not-started`, `partial`, `complete`, `superseded`, `unknown`. |
+| `off-vocabulary-intent` | `intent` isn't one of `active`, `queued`, `someday`, `abandoned`, `unset`. |
+| `missing-title` | The body has no H1, so `title` falls back to the plan id. |
+| `malformed-tag` | A tag doesn't match `^[a-z0-9][a-z0-9._/-]*$`. |
+| `underivable-status` | The plan has a `pentimento:` block, `status` is `unknown`, and no status signal derives anything better; see [`status: unknown`](#status-unknown). |
+| `status-behind-history` | The plan has a `pentimento:` block, `status` is `not-started` or `unknown`, but a later session, other than the one that wrote the plan, edited, wrote, or delegated work on the plan; sessions that only read it don't count (`pentimento history <id>` lists both). This finding never fires the other way, so a plan with no history isn't flagged as unworked. |
+| `pin-behind-progress` | `pinned` is set, but a status signal derives a further-along `status` than the pinned one. |
+| `unadopted-tag` | The plan has no tags, but its parent is tagged and at least one tagged sibling exists; the thread's evidence is the tags the parent and every tagged sibling share, and the message names them. Any tag on the plan clears the finding. |
 
 ## `list` shows records instead of a table
 
@@ -115,10 +113,9 @@ which columns appear when.
 ## `history` is empty
 
 `pentimento: no session history for <id>; searched: <directory>` (on stderr,
-exit 0) means no transcript under that directory (`AGENT_SESSIONS_DIR`, default
-`~/.claude/projects`) contains a tool call whose target path, or an `Agent` (or `Task`) call's
-prompt, names that plan. It is never a claim the plan wasn't worked.
-Common causes: the work happened in a session whose transcript has since been
+exit 0) means no transcript under that directory (the Claude Code session directory)
+contains a tool call whose target path, or an `Agent` (or `Task`) call's
+prompt, names that plan. Common causes: the work happened in a session whose transcript has since been
 deleted (Claude Code prunes old transcripts), or on a different machine. A
 Cursor or Antigravity chat never appears in `history`, since those transcripts
 feed only `project`, `created`, `modified`, and prompt lineage. Absent history is not evidence of absent work.
@@ -141,9 +138,9 @@ short id matches more than one plan, the message is instead `ambiguous plan id:
 resolve, and exits 2 if the parent would create a cycle.
 
 `--clear-parent` clears the `parent` key; `--clear-project` clears the
-`project` key. `--parent ""` and `--project ""` are not shorthand for clearing
-— `--project ""` writes a literal empty string, and `--parent ""` looks up a
-plan with the empty string as its id and fails with `no such plan`.
+`project` key. `--parent ""` and `--project ""` are not shorthand for clearing:
+`--project ""` exits 2 with `--project needs a non-empty value; use
+--clear-project to remove it`, and `--parent ""` exits 1 with `no such plan: ''`.
 
 A `--project` or `--add-tag` value that can't be written to frontmatter is a
 usage error, not a missing plan: it exits 2, writes nothing, and the message

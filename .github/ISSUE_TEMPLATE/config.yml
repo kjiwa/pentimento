@@ -1,1 +1,5 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/kjiwa/pentimento/security/advisories/new
+    about: Report a security issue privately instead of opening a public issue.

@@ -1,7 +1,8 @@
 # Reference
 
-Every command's flags and the environment variables. Look here for exact
-syntax; for what to do with them, see [workflows.md](workflows.md).
+Every command's flags, the frontmatter fields, and the environment variables.
+Look here for exact syntax; for what to do with them, see
+[Workflows](workflows.md).
 
 ## Commands
 
@@ -42,10 +43,26 @@ Run `pentimento <command> --help` for that command's own examples.
 | `show --full` | Prints the whole body unclipped. Plain `show` clips to the terminal height on a tty and prints a hint to rerun with `--full`. |
 | `show --no-pager` | With `--full`, never pages. `--full` pipes through `$PAGER` (`less` if unset) only on a tty and only when the plan is longer than the terminal, so `show <id> --full > out.md` and `... \| cat` write the plain text with no pager and no color. |
 | `backfill --only ID` | Restricts writes to the named plan id(s); repeatable. Derivation still spans the whole corpus, since `parent` resolves against every plan, but only the named ids are saved. The narrow alternative to a corpus-wide `--rederive`. |
-| `set <id>...` | Edits every named plan in one run. Every id is resolved first, so a miss exits 1 and writes nothing; with more than one id, each change block is headed by the plan's short id. `--dry-run` applies to all. A `--parent` that would create a cycle, counting every plan being edited, exits 2. Changes print as `field: 'old' -> 'new'`, `field: set to 'value'`, or `field: cleared`, with a parent as its short id. A `--remove-tag` that matches nothing prints `no changes; <id> has no tag '<tag>'`. |
-| `set --status` | Sets `status` and, in the same write, `pinned: true`; see the README's [Frontmatter table](../README.md#frontmatter). |
-| `hook` | Reads a `PostToolUse` payload on stdin and persists the derived fields of the one plan it wrote: fills `intent`, `created`, `project`, and `parent`, and derives `status` capped at `partial`. Only a full `backfill` advances `status` to `complete`. Always exits 0; for Antigravity, prints `{}` on stdout. |
+| `set <id>...` | Edits every named plan in one run. Every id is resolved first, so a miss exits 1 and writes nothing; with more than one id, each change block is headed by the plan's short id. `--dry-run` applies to all. A `--parent` that would create a cycle, counting every plan being edited, exits 2. Changes print as `field: 'old' -> 'new'`, `field: set to 'value'`, or `field: cleared`, with a parent as its short id. A `--remove-tag` that matches nothing prints `no changes; <id> has no tag '<tag>'`. A plan that is not valid UTF-8 is refused: exit 1, `<path>: not valid UTF-8; left unchanged`, and nothing written. `backfill` and `hook` also leave such a plan unchanged. |
+| `set --status` | Sets `status` and, in the same write, `pinned: true`; see [Frontmatter](#frontmatter). |
+| `hook` | Reads a hook payload on stdin. A `PostToolUse` payload persists the derived fields of the one plan it wrote: fills `intent`, `created`, `project`, and `parent`, and derives `status` capped at `partial`; only a full `backfill` advances `status` to `complete`. It always exits 0, and for Antigravity prints `{}` on stdout. Cursor's `stop` payload (`hook_event_name` is `stop`) runs a full `backfill` and prints `{}`; on failure it writes the error to stderr and exits 1. |
 | `archive` | Copies each new or changed Antigravity plan and its sidecar into the [archive](integrations.md#antigravity). Prints `<conversation>/<name>.md` per copied plan, then a count, or `no changes`, naming the brain if it does not exist. A plan that fails to copy, or a directory that cannot be read, is reported on stderr, the rest are still copied, and the run exits 1. `--dry-run` writes nothing. |
+
+## Frontmatter
+
+The vocabulary values are in the [README](../README.md#frontmatter) and each
+command's `--help`.
+
+| Field | Set by | How |
+| --- | --- | --- |
+| `status` | derived | Views derive it live from status signals, first match wins (order in [`status: unknown`](troubleshooting.md#status-unknown)); `backfill` persists it, and the per-write `pentimento hook` [caps it at `partial`](#flags). `set --status` overrides it directly and pins it (see `pinned`); it is the only way to set `superseded`, which no derivation produces or overwrites. |
+| `pinned` | operator | Never derived. `set --status` sets it to `true` automatically; `set --unpin` clears it. While set, `backfill` (with or without `--rederive`) leaves `status` untouched; see [`check` findings](troubleshooting.md#check-findings) for what `check` still reports. |
+| `intent` | operator | Shown as `unset` until set; `backfill` writes `unset` the first time it sees the plan, then leaves it alone. Only `set --intent` changes it after that. |
+| `tags` | operator | Never derived or written; `check` suggests them (`unadopted-tag`). `set --add-tag`/`--remove-tag`/`--clear-tags`; filter with `list`/`tree --tag`, which ANDs repeated tags. |
+| `parent` | derived, or operator | Views derive it from a plan reference and `backfill` persists it (see [`parent` is empty](troubleshooting.md#parent-is-empty)). `--rederive` recomputes it from scratch: it replaces a parent set with `set --parent` by the derived one, or removes it when no reference resolves. `set --parent`/`--clear-parent` set or clear it directly; `set --parent` rejects a value that would create a cycle. Read the chain back with `tree <id>`/`tree <id> --ancestors`. |
+| `project` | derived, or operator | Views derive it from a session's `cwd` and `backfill` persists it, which keeps it after Claude Code prunes the transcript (a Cursor or Antigravity plan's: see [Cursor](integrations.md#cursor) and [Antigravity](integrations.md#antigravity)). `set --project`/`--clear-project` set or clear it directly; `--project .` resolves to the current directory's name. |
+| `created` | derived once | A local date, derived by views and persisted once by `backfill`, then immutable except through `backfill --recreate`. |
+| `modified` | derived, not stored | Not a frontmatter field: `max(session end time, file mtime)`. Neither `backfill` nor `set` bumps it when the write only touches frontmatter bookkeeping. |
 
 ## Plan ids
 
@@ -70,17 +87,17 @@ column always appears. No column is ever dropped for width.
 
 `list`, `check`, and `history` choose one of two layouts by terminal width:
 
-- **Table**, one line per row, when every column fits at its floor. `PLAN`,
-  `STATUS`, `INTENT`, `SOURCE`, `CREATED`, `UPDATED`, and `FINDING` always
-  print whole. The truncated columns end in `...`: `TITLE` (floor 30, comfort
-  50), `TAGS` (floor 14, comfort 30), and `PROJECT` (floor 10, comfort 16). A
-  floor never exceeds the column's widest value. `TAGS` keeps whole tags and
-  ends in `+N` for the rest (`[loadtest, +5]`). Spare width first grows
-  `TITLE`, then `TAGS`, then `PROJECT` up to their comforts, then goes to
-  the narrowest truncated columns first, so the longest takes what is left.
-  `check` wraps `MESSAGE` (floor 20) onto at most 3 lines, and `history`
-  truncates `SESSION` (floor 16); a `check` row that needs more than 3 lines
-  makes the whole output stacked.
+- **Table**, one line per row, when every column fits at its floor, the
+  narrowest width it truncates to. `PLAN`, `STATUS`, `INTENT`, `SOURCE`,
+  `CREATED`, `UPDATED`, and `FINDING` always print whole. The truncated columns
+  end in `...`: `TITLE`, `TAGS`, and `PROJECT`. A floor never exceeds the
+  column's widest value. `TAGS` keeps whole tags and ends in `+N` for the rest
+  (`[loadtest, +5]`). Spare width first grows `TITLE`, then `TAGS`, then
+  `PROJECT` up to their comforts, the widths each stops growing at, then goes
+  to the narrowest truncated columns first, so the longest takes what is left.
+  `check` wraps `MESSAGE` onto at most 3 lines, and `history` truncates
+  `SESSION`; a `check` row that needs more than 3 lines makes the whole output
+  stacked.
 - **Stacked records** otherwise, with no header line. Each record's first line
   is the column with the largest floor (`TITLE` for `list`, `MESSAGE` for
   `check`, `SESSION` for `history`), truncated with `...` to the width
@@ -115,8 +132,8 @@ names list the valid ones.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Success. `pentimento hook` always exits 0. |
-| `1` | `check` found something; a plan id named on the command line matches no plan or is ambiguous; `backfill` refused to run because two plans share an id; `archive` failed to read or copy something; or an I/O error, reported as `pentimento: <path>: <reason>`. |
+| `0` | Success. `pentimento hook` always exits 0 on a `PostToolUse` payload. |
+| `1` | `check` found something; a plan id named on the command line matches no plan or is ambiguous; `backfill`, or `hook` on Cursor's `stop` payload, refused to run because two plans share an id; `archive` failed to read or copy something; or an I/O error, reported as `pentimento: <path>: <reason>`. |
 | `2` | Usage error: an unknown flag, an invalid value or regex, flags that conflict, a required flag missing, or a `set --parent` that would create a cycle. |
 | `141` | A reader closed the pipe early, as `\| head` does; the shell's 128 + `SIGPIPE`. |
 
@@ -133,7 +150,7 @@ Every error message goes to stderr, prefixed `pentimento: `.
 | `ANTIGRAVITY_BRAIN_DIR` | `~/.gemini/antigravity/brain` | Antigravity's live brain, a single directory of conversations. The `antigravity/` archive under `AGENT_PLANS_DIR` is always read after it. Plan layout, exclusions, and the archive are in [Antigravity](integrations.md#antigravity). |
 | `PAGER` | `less` | Pager for `show --full`. Split with shell quoting, so `PAGER="less -S"` works. Empty disables paging. When it is `less` and `LESS` is unset, pentimento sets `LESS=FRX` so color survives and short output does not open the pager. |
 | `PENTIMENTO_COLUMNS` | unset | Default `--columns` value for `list`'s `--format table` output; same syntax. Ignored for `--format json\|tsv`. An invalid value prints `pentimento: PENTIMENTO_COLUMNS: <message>` to stderr and exits 2. |
-| `PENTIMENTO_DEBUG` | unset | When set, `pentimento hook` prints a traceback to stderr on an internal error instead of failing silently. |
+| `PENTIMENTO_DEBUG` | unset | When set, `pentimento hook` prints a traceback to stderr on an internal error in a `PostToolUse` payload instead of failing silently. |
 | `PENTIMENTO_NOW` | current time | ISO 8601 instant overriding "now" for relative-time rendering (`list`/`tree`'s `UPDATED` column) and for `--since`/`--until` ages. Set for reproducible output, e.g. in `demo/capture.sh`. |
 | `XDG_CACHE_HOME` | `~/.cache` | Where session transcripts are cached between runs. |
 

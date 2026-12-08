@@ -6,7 +6,7 @@ Status, intent, and lineage for Claude Code, Cursor, and Antigravity plan files.
 [![PyPI](https://img.shields.io/pypi/v/pentimento)](https://pypi.org/project/pentimento/)
 [![Python versions](https://img.shields.io/pypi/pyversions/pentimento)](https://pypi.org/project/pentimento/)
 
-![Terminal recording: list the plans, render a lineage tree, search past plans, run check, set an intent, and list in a narrow pane](https://raw.githubusercontent.com/kjiwa/pentimento/main/demo/pentimento.gif)
+![Terminal recording: list the plans, render a lineage tree, search past plans, run check, set an intent, and list in a narrow pane](https://github.com/kjiwa/pentimento/raw/main/demo/pentimento.gif)
 
 Claude Code, Cursor, and Antigravity leave plan files behind. After a few hundred of
 them you cannot tell which finished, which you still care about, or which

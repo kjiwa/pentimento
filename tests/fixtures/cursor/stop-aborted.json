@@ -19,8 +19,8 @@
   "hook_event_name": "stop",
   "cursor_version": "3.22.7",
   "workspace_roots": [
-    "/home/user/src/github/kjiwa/amcrest-downloader"
+    "/home/user/src/github/example/amcrest-downloader"
   ],
   "user_email": "user@example.com",
-  "transcript_path": "/home/user/.cursor/projects/home-user-src-github-kjiwa-amcrest-downloader/agent-transcripts/917b730a-7d82-4127-bef9-2b38cf2d45fb/917b730a-7d82-4127-bef9-2b38cf2d45fb.jsonl"
+  "transcript_path": "/home/user/.cursor/projects/home-user-src-github-example-amcrest-downloader/agent-transcripts/917b730a-7d82-4127-bef9-2b38cf2d45fb/917b730a-7d82-4127-bef9-2b38cf2d45fb.jsonl"
 }

@@ -72,7 +72,7 @@ Without a checkout, fetch the one file instead:
 ```sh
 mkdir -p ~/.claude/skills/prior-plans
 curl -fsSL -o ~/.claude/skills/prior-plans/SKILL.md \
-  https://raw.githubusercontent.com/kjiwa/pentimento/main/integrations/claude/skills/prior-plans/SKILL.md
+  https://github.com/kjiwa/pentimento/raw/main/integrations/claude/skills/prior-plans/SKILL.md
 ```
 
 To scope it to one repository, use `.claude/skills/prior-plans/` inside that

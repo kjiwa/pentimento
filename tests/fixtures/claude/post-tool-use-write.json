@@ -1,7 +1,7 @@
 {
   "session_id": "d9b43701-fbb0-4ab1-90fc-604c6143a58a",
-  "transcript_path": "/home/user/.claude/projects/-home-user-src-github-kjiwa-pentimento/d9b43701-fbb0-4ab1-90fc-604c6143a58a.jsonl",
-  "cwd": "/home/user/src/github/kjiwa/pentimento",
+  "transcript_path": "/home/user/.claude/projects/-home-user-src-github-example-pentimento/d9b43701-fbb0-4ab1-90fc-604c6143a58a.jsonl",
+  "cwd": "/home/user/src/github/example/pentimento",
   "permission_mode": "default",
   "hook_event_name": "PostToolUse",
   "tool_name": "Write",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.34
+
+Changed: the `prior-plans` skill triggers before planning any change whose
+effects reach beyond the file it edits, not only the topics its description
+used to list, and the description says what the skill does as well as when to
+use it.
+
 ## 0.1.33
 
 Changed: `pentimento hook` also handles Cursor's `stop` payload: it backfills

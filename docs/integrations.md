@@ -51,14 +51,13 @@ to `~/.claude/commands/plans.md`.
 
 `/plans` is a command you type; it is marked so Claude never invokes it on
 its own. The [`prior-plans` skill](../integrations/claude/skills/prior-plans/SKILL.md)
-is the model-invoked counterpart: when Claude is about to plan a change to
-CI, deploys, auth, cost, or anything another project may already have
-decided, it searches every project's plans with `pentimento list --title` and
-`--grep`, reads the best matches with `pentimento show <id> --full`, and cites
-them in the new plan. That is how a decision recorded in one project reaches
-the plan for another without you remembering to hand it over. It finds plans
-by title, so it works on plans you never tagged; tags and an accurate `status`
-only sharpen the result.
+is the model-invoked counterpart: when Claude is about to plan a change whose
+effects reach beyond the file it edits, it searches every project's plans with
+`pentimento list --title` and `--grep`, reads the best matches with
+`pentimento show <id> --full`, and cites them in the new plan. That is how a
+decision recorded in one project reaches the plan for another without you
+remembering to hand it over. It finds plans by title, so it works on plans
+you never tagged; tags and an accurate `status` only sharpen the result.
 
 Install it for every project by copying the directory into your user skills:
 

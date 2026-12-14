@@ -1,14 +1,13 @@
 ---
 name: prior-plans
-description: Before planning a change to CI, deploys, auth, cost, shared infrastructure, or anything another project may already have decided, search past plans across all projects with pentimento and read the relevant ones.
+description: Searches past plans across all projects with pentimento for decisions that bear on a change. Use before planning any change that reaches beyond one file, such as CI, deploys, auth, cost, infrastructure, tooling, conventions, or anything another project may have decided.
 ---
 
 # Prior plans
 
 Plans hold the reasoning behind decisions, including the ones another project
-made and this one would undo. Search them before proposing a change in those
-areas. Skip it for a change local to one file or with no cross-project
-consequence.
+made and this one would undo. Search them before planning a change. Skip it
+for a change local to one file.
 
 If `pentimento` is not on `$PATH`, say so and stop; do not install or
 reimplement it.

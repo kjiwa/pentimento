@@ -90,8 +90,8 @@ against the repository before relying on them. A `superseded` plan is evidence
 for why an option was rejected, not a requirement.
 
 The [`prior-plans` skill](integrations.md#prior-plans-skill) has a coding agent
-run this search itself before it plans a change to shared infrastructure, so
-you do not have to remember to hand it the plan.
+run this search itself before it plans a change, so you do not have to
+remember to hand it the plan.
 
 ## Recording supersession
 

@@ -51,8 +51,8 @@ to `~/.claude/commands/plans.md`.
 
 `/plans` is a command you type; it is marked so Claude never invokes it on
 its own. The [`prior-plans` skill](../integrations/claude/skills/prior-plans/SKILL.md)
-is the model-invoked counterpart: when Claude is about to plan a change that
-reaches beyond one file, it searches every project's plans with
+is the model-invoked counterpart: when Claude is about to plan a change whose
+effects reach beyond the file it edits, it searches every project's plans with
 `pentimento list --title` and `--grep`, reads the best matches with
 `pentimento show <id> --full`, and cites them in the new plan. That is how a
 decision recorded in one project reaches the plan for another without you
